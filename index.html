@@ -68,7 +68,14 @@
       </select>
     </label>
     <label>Cover image link <input name="cover" type="url" placeholder="Optional" autocomplete="off"></label>
-    <label>Spine image link <input name="spine" type="text" placeholder="Optional. A photo or scan of the real spine" autocomplete="off"></label>
+    <label>Spine photo
+      <span class="row">
+        <input name="spine" type="text" placeholder="Optional. Paste a link, or upload a photo" autocomplete="off">
+        <button type="button" id="spine-pick">Upload</button>
+      </span>
+    </label>
+    <input type="file" id="spine-file" accept="image/*" hidden>
+    <p class="hint" id="spine-status" aria-live="polite"></p>
     <label>Notes <textarea name="notes" rows="3"></textarea></label>
     <div class="form-actions">
       <button type="button" id="delete-btn" class="danger" hidden>Delete</button>

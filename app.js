@@ -88,7 +88,9 @@ function normalise(data) {
 
 function save() {
   state.updatedAt = Date.now();
-  try { localStorage.setItem(STORE, JSON.stringify(state)); } catch (e) { /* storage unavailable */ }
+  try { localStorage.setItem(STORE, JSON.stringify(state)); } catch (e) {
+    if (e && /quota/i.test(e.name + e.message)) alert('The browser storage is full. Export books.json from the menu so nothing is lost, then remove a few spine photos.');
+  }
   render();
 }
 
@@ -184,8 +186,11 @@ function spine(b, i) {
   const room = (190 * height / 100 - 46) / 7.5; // characters per line at the normal size
   const small = b.title.length > room * lines;
   const showAuthor = b.title.length / lines + surname.length * 0.8 + 2 <= room;
-  const img = b.spine ? `;--img:url('${encodeURI(b.spine).replace(/'/g, '%27')}')` : '';
-  return `<div class="slot"><button class="spine${lean}${lines > 1 ? ' wide' : ''}${small ? ' small' : ''}${b.spine ? ' img' : ''}" data-id="${b.id}"
+  // A real spine photo wins. Otherwise the spine is cut from the left edge of the real cover artwork.
+  const src = b.spine || (b.palette && b.palette[2]) || '';
+  const kind = b.spine ? ' img' : src ? ' art' : '';
+  const img = src ? `;--img:url('${encodeURI(src).replace(/'/g, '%27')}')` : '';
+  return `<div class="slot"><button class="spine${lean}${lines > 1 ? ' wide' : ''}${small ? ' small' : ''}${kind}" data-id="${b.id}"
     style="--bg:${bg};--fg:${fg}${img};width:${width}px;height:calc((var(--row) - 14px) * ${height / 100})"
     aria-label="${esc(b.title)}${b.author ? ' by ' + esc(b.author) : ''}">
     <span class="t">${esc(b.title)}</span>${showAuthor ? `<span class="a">${esc(surname)}</span>` : ''}</button></div>`;
@@ -220,10 +225,19 @@ function paletteFromCover(url) {
           buckets.set(key, e);
         }
         const cols = [...buckets.values()].sort((a, b) => b[0] - a[0]).map((e) => ({ n: e[0], c: [e[1] / e[0], e[2] / e[0], e[3] / e[0]] }));
-        const bg = cols[0].c;
-        const ink = cols.find((x) => x.n >= w * h * 0.01 && contrast(x.c, bg) >= 4);
+        // The jacket art wraps round from the left edge of the front cover, so the spine is matched to that edge.
+        const edge = [0, 0, 0];
+        for (let y = 0; y < h; y++) for (let x = 0; x < 4; x++) for (let c = 0; c < 3; c++) edge[c] += d[(y * w + x) * 4 + c] / (h * 4);
+        const bg = edge;
+        const ink = cols.find((x) => x.n >= w * h * 0.01 && contrast(x.c, bg) >= 4.5);
         const fg = ink ? ink.c : luminance(bg) > 0.35 ? [28, 24, 20] : [240, 226, 190];
-        resolve([rgb(bg), rgb(fg)]);
+        // The spine artwork: the left edge of the cover, softened so clipped cover lettering does not show.
+        const a = document.createElement('canvas');
+        a.width = 28; a.height = 168;
+        const actx = a.getContext('2d');
+        actx.filter = 'blur(2.5px)';
+        actx.drawImage(img, 0, 0, img.naturalWidth * 0.14, img.naturalHeight, -5, -5, 38, 178);
+        resolve([rgb(bg), rgb(fg), a.toDataURL('image/jpeg', 0.75)]);
       } catch (e) { resolve(null); } // image host does not allow reading pixels
     };
     img.src = url;
@@ -310,6 +324,7 @@ function openForm(id) {
   const b = state.books.find((x) => x.id === id);
   form.reset();
   $('#lookup-status').textContent = '';
+  $('#spine-status').textContent = '';
   $('#form-title').textContent = b ? 'Edit book' : 'Add a book';
   $('#delete-btn').hidden = !b;
   if (b) for (const k of ['title', 'author', 'genre', 'status', 'started', 'finished', 'cover', 'spine', 'notes']) form.elements[k].value = b[k];
@@ -333,6 +348,28 @@ form.addEventListener('submit', () => {
   if (s === 'read' && data.finished) { const y = parseDate(data.finished).getFullYear(); if (YEARS.includes(y)) year = y; }
   save();
 });
+// A spine photo is shrunk and stored with the book, so it needs no hosting.
+$('#spine-file').addEventListener('change', (e) => {
+  const file = e.target.files[0];
+  if (!file) return;
+  const img = new Image();
+  img.onload = () => {
+    const flat = img.width > img.height; // book photographed lying down: stand it up
+    const [sw, sh] = flat ? [img.height, img.width] : [img.width, img.height];
+    const scale = Math.min(1, 420 / sh), c = document.createElement('canvas');
+    c.width = Math.max(1, Math.round(sw * scale)); c.height = Math.round(sh * scale);
+    const ctx = c.getContext('2d');
+    if (flat) { ctx.translate(c.width, 0); ctx.rotate(Math.PI / 2); ctx.drawImage(img, 0, 0, c.height, c.width); }
+    else ctx.drawImage(img, 0, 0, c.width, c.height);
+    form.elements.spine.value = c.toDataURL('image/jpeg', 0.8);
+    $('#spine-status').textContent = 'Photo added. Crop it tightly to the spine before uploading for the best result.';
+    URL.revokeObjectURL(img.src);
+  };
+  img.onerror = () => { $('#spine-status').textContent = 'That file could not be read as an image.'; };
+  img.src = URL.createObjectURL(file);
+  e.target.value = '';
+});
+$('#spine-pick').addEventListener('click', () => $('#spine-file').click());
 $('#cancel-btn').addEventListener('click', () => $('#form-dialog').close());
 $('#delete-btn').addEventListener('click', () => {
   const b = state.books.find((x) => x.id === editingId);

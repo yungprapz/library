@@ -104,6 +104,9 @@ main { max-width: 1100px; margin: 0 auto; padding: 0 1rem 4rem; }
 /* a real photo or scan of the spine replaces the drawn one */
 .spine.img, .spine.img:hover, .spine.img:focus-visible { background: var(--shade), var(--img) center / 100% 100% no-repeat, var(--bg); }
 .spine.img::before, .spine.img::after { display: none; }
+/* no spine photo: the spine is the left edge of the real cover, stretched round as a jacket wraps */
+.spine.art, .spine.art:hover, .spine.art:focus-visible { background: var(--shade), var(--img) center / 100% 100% no-repeat, var(--bg); }
+.spine.art .t, .spine.art .a { text-shadow: 0 0 3px var(--bg), 0 0 6px var(--bg), 0 0 1px var(--bg); }
 .spine.img .t, .spine.img .a { visibility: hidden; }
 .empty { color: var(--grey); font-style: italic; align-self: center; padding: 0 .5rem 10px; }
 

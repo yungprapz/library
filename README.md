@@ -22,9 +22,11 @@ Changes are saved in the browser. To keep them permanently and see them on other
 
 ## Spines
 
-When a book has a cover image, the spine takes its cloth and lettering colours from that cover. Books without a cover are looked up on Open Library automatically. If no cover can be found, the spine falls back to a genre colour.
+No public source publishes images of real book spines. Open Library, Google Books and the Internet Archive all hold front covers only. The site therefore works in two steps.
 
-For an exact match, photograph or scan the real spine and paste the image link into "Spine image link" on the book form. Images can also be committed to this repository and linked with a relative path such as `art/dune-spine.jpg`.
+When a book is added, its real front cover is found on Open Library and the spine is cut from the left edge of that artwork, which is where a jacket wraps round to the spine. The title is lettered on top in a colour taken from the cover. If no cover can be found, the spine falls back to a genre colour.
+
+For the exact spine, photograph the book's spine and use "Upload" beside "Spine photo" on the book form. The photo is shrunk and saved with the book, and it replaces the drawn spine. A link to an image also works.
 
 ## Files
 
