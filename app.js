@@ -178,11 +178,17 @@ function spine(b, i) {
   const width = Math.round(Math.min(64, Math.max(26, 18 + pages / 14)));
   const height = 66 + (h % 27); // percent of the usable row
   const lean = h % 11 === 0 && i > 0 ? ' lean' : '';
+  // Fit the lettering: wrap on thick spines, shrink long titles, and drop the author when there is no room.
+  const surname = b.author.split(' ').slice(-1)[0] || '';
+  const lines = width >= 44 ? 2 : 1;
+  const room = (190 * height / 100 - 46) / 7.5; // characters per line at the normal size
+  const small = b.title.length > room * lines;
+  const showAuthor = b.title.length / lines + surname.length * 0.8 + 2 <= room;
   const img = b.spine ? `;--img:url('${encodeURI(b.spine).replace(/'/g, '%27')}')` : '';
-  return `<div class="slot"><button class="spine${lean}${width > 52 ? ' wide' : ''}${b.spine ? ' img' : ''}" data-id="${b.id}"
+  return `<div class="slot"><button class="spine${lean}${lines > 1 ? ' wide' : ''}${small ? ' small' : ''}${b.spine ? ' img' : ''}" data-id="${b.id}"
     style="--bg:${bg};--fg:${fg}${img};width:${width}px;height:calc((var(--row) - 14px) * ${height / 100})"
     aria-label="${esc(b.title)}${b.author ? ' by ' + esc(b.author) : ''}">
-    <span class="t">${esc(b.title)}</span><span class="a">${esc(b.author.split(' ').slice(-1)[0] || '')}</span></button></div>`;
+    <span class="t">${esc(b.title)}</span>${showAuthor ? `<span class="a">${esc(surname)}</span>` : ''}</button></div>`;
 }
 
 // ---------- real covers and spine colours ----------

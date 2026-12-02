@@ -95,7 +95,11 @@ main { max-width: 1100px; margin: 0 auto; padding: 0 1rem 4rem; }
   font-size: .8rem; letter-spacing: .06em; padding: .45rem 0; line-height: 1.1; font-variant: small-caps;
   text-shadow: 0 1px 0 rgba(0,0,0,.25);
 }
-.spine .a { writing-mode: vertical-rl; font-size: .58rem; letter-spacing: .08em; text-transform: uppercase; opacity: .85; flex: 0 100 auto; min-height: 0; overflow: hidden; white-space: nowrap; padding-bottom: .35rem; }
+.spine .a { writing-mode: vertical-rl; font-size: .58rem; letter-spacing: .08em; text-transform: uppercase; opacity: .85; flex: none; overflow: hidden; white-space: nowrap; padding-bottom: .35rem; }
+.spine.small .t { font-size: .66rem; letter-spacing: .03em; }
+.spine:not(:has(.a)) { justify-content: center; }
+.spine:not(:has(.a))::before { margin-bottom: auto; }
+.spine:not(:has(.a))::after { margin-top: auto; }
 .spine.wide .t { white-space: normal; text-align: center; max-width: 100%; }
 /* a real photo or scan of the spine replaces the drawn one */
 .spine.img, .spine.img:hover, .spine.img:focus-visible { background: var(--shade), var(--img) center / 100% 100% no-repeat, var(--bg); }
