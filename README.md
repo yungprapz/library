@@ -1,6 +1,6 @@
 # Library
 
-A bookshelf for every book read in 2026 and 2027. Each book is a spine on a shelf, coloured by genre. Each year has a reading goal with a pace tracker and a tap-through year in review that ranks the genres.
+A bookshelf for every book read in 2026 and 2027. Each book is a hardcover spine on a shelf, in the colours of its real cover. Each year has a reading goal with a pace tracker and a tap-through year in review that ranks the genres.
 
 ## Running it
 
@@ -19,6 +19,12 @@ Use "Add a book" on the page. "Look up" fills in the author, page count and cove
 Changes are saved in the browser. To keep them permanently and see them on other devices, choose "Export books.json" from the menu and commit the file to `data/books.json`. The page loads whichever copy is newer, the committed file or the browser copy.
 
 "Load sample books" in the menu adds a demonstration set, which is useful for previewing the shelves and the year in review.
+
+## Spines
+
+When a book has a cover image, the spine takes its cloth and lettering colours from that cover. Books without a cover are looked up on Open Library automatically. If no cover can be found, the spine falls back to a genre colour.
+
+For an exact match, photograph or scan the real spine and paste the image link into "Spine image link" on the book form. Images can also be committed to this repository and linked with a relative path such as `art/dune-spine.jpg`.
 
 ## Files
 

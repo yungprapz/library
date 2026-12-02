@@ -79,7 +79,8 @@ function normalise(data) {
       id: b.id || uid(), title: String(b.title), author: b.author || '', genre: b.genre || 'Other',
       pages: Number(b.pages) || 0, status: ['read', 'reading', 'tbr'].includes(b.status) ? b.status : 'tbr',
       started: b.started || '', finished: b.finished || '', rating: Number(b.rating) || 0,
-      notes: b.notes || '', cover: b.cover || '',
+      notes: b.notes || '', cover: b.cover || '', spine: b.spine || '',
+      palette: Array.isArray(b.palette) ? b.palette : null, coverTried: !!b.coverTried,
     });
   }
   return out;
@@ -126,6 +127,7 @@ function render() {
   $('#wrapped-btn').title = readIn(year).length ? '' : `Finish a book in ${year} to see the review`;
   renderGoal();
   renderShelves();
+  enrich();
 }
 
 function renderGoal() {
@@ -170,16 +172,81 @@ function renderGoal() {
 }
 
 function spine(b, i) {
-  const [bg, fg] = genreColours(b.genre);
+  const [bg, fg] = b.palette || genreColours(b.genre);
   const h = hash(b.title + b.author);
   const pages = b.pages || 300;
   const width = Math.round(Math.min(64, Math.max(26, 18 + pages / 14)));
   const height = 66 + (h % 27); // percent of the usable row
   const lean = h % 11 === 0 && i > 0 ? ' lean' : '';
-  return `<div class="slot"><button class="spine${lean}${width > 52 ? ' wide' : ''}" data-id="${b.id}"
-    style="--bg:${bg};--fg:${fg};width:${width}px;height:calc((var(--row) - 14px) * ${height / 100})"
+  const img = b.spine ? `;--img:url('${encodeURI(b.spine).replace(/'/g, '%27')}')` : '';
+  return `<div class="slot"><button class="spine${lean}${width > 52 ? ' wide' : ''}${b.spine ? ' img' : ''}" data-id="${b.id}"
+    style="--bg:${bg};--fg:${fg}${img};width:${width}px;height:calc((var(--row) - 14px) * ${height / 100})"
     aria-label="${esc(b.title)}${b.author ? ' by ' + esc(b.author) : ''}">
     <span class="t">${esc(b.title)}</span><span class="a">${esc(b.author.split(' ').slice(-1)[0] || '')}</span></button></div>`;
+}
+
+// ---------- real covers and spine colours ----------
+// A hardcover spine is normally the same cloth or jacket colour as the front cover,
+// so each spine takes its colours from the book's real cover.
+function luminance([r, g, b]) {
+  const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; };
+  return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
+}
+function contrast(a, b) { const [x, y] = [luminance(a), luminance(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); }
+const rgb = (c) => `rgb(${c.map(Math.round).join(' ')})`;
+
+function paletteFromCover(url) {
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.onerror = () => resolve(null);
+    img.onload = () => {
+      try {
+        const w = 32, h = 48, c = document.createElement('canvas');
+        c.width = w; c.height = h;
+        const ctx = c.getContext('2d', { willReadFrequently: true });
+        ctx.drawImage(img, 0, 0, w, h);
+        const d = ctx.getImageData(0, 0, w, h).data, buckets = new Map();
+        for (let k = 0; k < d.length; k += 4) {
+          const key = (d[k] >> 4) << 8 | (d[k + 1] >> 4) << 4 | (d[k + 2] >> 4);
+          const e = buckets.get(key) || [0, 0, 0, 0];
+          e[0]++; e[1] += d[k]; e[2] += d[k + 1]; e[3] += d[k + 2];
+          buckets.set(key, e);
+        }
+        const cols = [...buckets.values()].sort((a, b) => b[0] - a[0]).map((e) => ({ n: e[0], c: [e[1] / e[0], e[2] / e[0], e[3] / e[0]] }));
+        const bg = cols[0].c;
+        const ink = cols.find((x) => x.n >= w * h * 0.01 && contrast(x.c, bg) >= 4);
+        const fg = ink ? ink.c : luminance(bg) > 0.35 ? [28, 24, 20] : [240, 226, 190];
+        resolve([rgb(bg), rgb(fg)]);
+      } catch (e) { resolve(null); } // image host does not allow reading pixels
+    };
+    img.src = url;
+  });
+}
+
+async function findCover(b) {
+  const q = new URLSearchParams({ title: b.title, limit: '1', fields: 'cover_i,number_of_pages_median' });
+  if (b.author) q.set('author', b.author);
+  const hit = (await (await fetch(`https://openlibrary.org/search.json?${q}`)).json()).docs?.[0];
+  if (hit?.cover_i) b.cover = `https://covers.openlibrary.org/b/id/${hit.cover_i}-M.jpg`;
+  if (hit?.number_of_pages_median && !b.pages) b.pages = hit.number_of_pages_median;
+}
+
+let enriching = false;
+async function enrich() {
+  if (enriching) return;
+  enriching = true;
+  try {
+    for (;;) {
+      const b = state.books.find((x) => (!x.cover && !x.coverTried) || (x.cover && !x.palette && !x.paletteTried));
+      if (!b) break;
+      if (!b.cover) {
+        try { await findCover(b); b.coverTried = true; } catch (e) { break; } // offline: try again next visit
+      }
+      if (b.cover && !b.palette) { b.palette = await paletteFromCover(b.cover); b.paletteTried = true; }
+      if (state.books.includes(b)) save();
+    }
+  } finally { enriching = false; }
 }
 
 function shelf(title, note, books, emptyText) {
@@ -239,7 +306,7 @@ function openForm(id) {
   $('#lookup-status').textContent = '';
   $('#form-title').textContent = b ? 'Edit book' : 'Add a book';
   $('#delete-btn').hidden = !b;
-  if (b) for (const k of ['title', 'author', 'genre', 'status', 'started', 'finished', 'cover', 'notes']) form.elements[k].value = b[k];
+  if (b) for (const k of ['title', 'author', 'genre', 'status', 'started', 'finished', 'cover', 'spine', 'notes']) form.elements[k].value = b[k];
   if (b) { form.elements.pages.value = b.pages || ''; form.elements.rating.value = b.rating || ''; }
   else form.elements.finished.value = iso(today());
   syncFormFields();
@@ -252,9 +319,10 @@ form.addEventListener('submit', () => {
     title: f.title.value.trim(), author: f.author.value.trim(), genre: f.genre.value.trim() || 'Other',
     pages: Number(f.pages.value) || 0, status: s,
     started: s === 'tbr' ? '' : f.started.value, finished: s === 'read' ? f.finished.value : '',
-    rating: s === 'read' ? Number(f.rating.value) || 0 : 0, cover: f.cover.value.trim(), notes: f.notes.value.trim(),
+    rating: s === 'read' ? Number(f.rating.value) || 0 : 0, cover: f.cover.value.trim(), spine: f.spine.value.trim(), notes: f.notes.value.trim(),
   };
   const existing = state.books.find((x) => x.id === editingId);
+  if (existing && existing.cover !== data.cover) Object.assign(existing, { palette: null, paletteTried: false, coverTried: true });
   if (existing) Object.assign(existing, data); else state.books.push({ id: uid(), ...data });
   if (s === 'read' && data.finished) { const y = parseDate(data.finished).getFullYear(); if (YEARS.includes(y)) year = y; }
   save();

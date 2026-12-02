@@ -71,24 +71,36 @@ main { max-width: 1100px; margin: 0 auto; padding: 0 1rem 4rem; }
 }
 .slot { height: var(--row); padding-bottom: 10px; display: flex; align-items: flex-end; }
 .spine {
-  position: relative; border: 0; padding: .5rem 0; margin: 0 1px 0 0; border-radius: 2px 2px 0 0;
-  color: var(--fg); background:
-    linear-gradient(90deg, rgba(0,0,0,.28), rgba(255,255,255,.14) 18%, rgba(255,255,255,0) 45%, rgba(0,0,0,.22)),
-    var(--bg);
+  --shade: linear-gradient(90deg, rgba(0,0,0,.42), rgba(0,0,0,.08) 14%, rgba(255,255,255,.2) 30%, rgba(255,255,255,0) 52%, rgba(0,0,0,.12) 80%, rgba(0,0,0,.4));
+  --cloth: repeating-linear-gradient(0deg, rgba(255,255,255,.035) 0 1px, transparent 1px 3px),
+           repeating-linear-gradient(90deg, rgba(0,0,0,.045) 0 1px, transparent 1px 3px);
+  position: relative; border: 0; padding: 0; margin: 0 1px 0 0; border-radius: 3px 3px 1px 1px;
+  color: var(--fg); background: var(--shade), var(--cloth), var(--bg);
+  box-shadow: inset 0 3px 0 rgba(255,255,255,.18), inset 0 -2px 0 rgba(0,0,0,.3);
   display: flex; flex-direction: column; align-items: center; justify-content: space-between; overflow: hidden;
   transition: transform .15s ease; transform-origin: bottom center;
 }
-.spine:hover, .spine:focus-visible { transform: translateY(-10px); color: var(--fg);
-  background: linear-gradient(90deg, rgba(0,0,0,.28), rgba(255,255,255,.14) 18%, rgba(255,255,255,0) 45%, rgba(0,0,0,.22)), var(--bg); }
+.spine:hover, .spine:focus-visible { transform: translateY(-10px); color: var(--fg); background: var(--shade), var(--cloth), var(--bg); }
 .spine.lean { transform: rotate(-4deg); margin-left: 8px; margin-right: 6px; }
 .spine.lean:hover { transform: rotate(-4deg) translateY(-10px); }
-.spine::before, .spine::after { content: ""; display: block; width: 100%; height: 3px; background: currentColor; opacity: .55; flex: none; }
-.spine .t {
-  writing-mode: vertical-rl; flex: 1; min-height: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-  font-size: .82rem; letter-spacing: .02em; padding: .4rem 0; line-height: 1.1;
+/* stamped double rules near the head and foot, as on a cloth hardcover */
+.spine::before, .spine::after {
+  content: ""; display: block; width: 100%; height: 5px; flex: none; opacity: .7;
+  border-top: 2px solid currentColor; border-bottom: 1px solid currentColor;
 }
-.spine .a { writing-mode: vertical-rl; font-size: .6rem; opacity: .8; max-height: 35%; overflow: hidden; white-space: nowrap; padding-bottom: .3rem; }
+.spine::before { margin-top: 12px; }
+.spine::after { margin-bottom: 12px; transform: scaleY(-1); }
+.spine .t {
+  writing-mode: vertical-rl; flex: 0 1 auto; min-height: 2.5em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  font-size: .8rem; letter-spacing: .06em; padding: .45rem 0; line-height: 1.1; font-variant: small-caps;
+  text-shadow: 0 1px 0 rgba(0,0,0,.25);
+}
+.spine .a { writing-mode: vertical-rl; font-size: .58rem; letter-spacing: .08em; text-transform: uppercase; opacity: .85; flex: 0 100 auto; min-height: 0; overflow: hidden; white-space: nowrap; padding-bottom: .35rem; }
 .spine.wide .t { white-space: normal; text-align: center; max-width: 100%; }
+/* a real photo or scan of the spine replaces the drawn one */
+.spine.img, .spine.img:hover, .spine.img:focus-visible { background: var(--shade), var(--img) center / 100% 100% no-repeat, var(--bg); }
+.spine.img::before, .spine.img::after { display: none; }
+.spine.img .t, .spine.img .a { visibility: hidden; }
 .empty { color: var(--grey); font-style: italic; align-self: center; padding: 0 .5rem 10px; }
 
 /* dialogs */
