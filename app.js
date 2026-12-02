@@ -1,0 +1,435 @@
+(() => {
+'use strict';
+
+const YEARS = [2026, 2027];
+const STORE = 'library-v1';
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const MONTHS_FULL = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+
+// Genre name -> [spine colour, text colour]
+const GENRES = {
+  'Literary fiction': ['#7b2d3b', '#f6e7d0'],
+  'Classics': ['#5a3a22', '#f0dcae'],
+  'Fantasy': ['#3f2f6b', '#e9dcff'],
+  'Science fiction': ['#12506b', '#d6f1ff'],
+  'Mystery and thriller': ['#1f2a33', '#e3c66a'],
+  'Romance': ['#c04a6a', '#fff0f2'],
+  'Historical fiction': ['#8a5a1c', '#fff2d6'],
+  'Horror': ['#2b1414', '#ff9d8a'],
+  'Memoir and biography': ['#2f5d50', '#e6f4e4'],
+  'History': ['#6b5b2a', '#f7efcf'],
+  'Science and nature': ['#2e6b34', '#eaf7dc'],
+  'Business and economics': ['#27406e', '#e4ecff'],
+  'Self-help': ['#d08a1e', '#2a1a00'],
+  'Philosophy': ['#444444', '#f2f2f2'],
+  'Essays': ['#b9ad94', '#2a2418'],
+  'Poetry': ['#e6d9c3', '#4a2530'],
+  'Graphic novel': ['#d6452b', '#fff5e8'],
+};
+
+const SAMPLE = [
+  ['Chess', 'Stefan Zweig', 'Classics', 104, 'read', '2026-01-03', '2026-01-05', 5],
+  ['Piranesi', 'Susanna Clarke', 'Fantasy', 272, 'read', '2026-01-10', '2026-01-19', 5],
+  ['The Remains of the Day', 'Kazuo Ishiguro', 'Literary fiction', 258, 'read', '2026-02-01', '2026-02-14', 4],
+  ['Project Hail Mary', 'Andy Weir', 'Science fiction', 496, 'read', '2026-02-20', '2026-03-08', 4],
+  ['Educated', 'Tara Westover', 'Memoir and biography', 352, 'read', '2026-03-12', '2026-03-29', 4],
+  ['The Left Hand of Darkness', 'Ursula K. Le Guin', 'Science fiction', 304, 'read', '2026-04-02', '2026-04-20', 5],
+  ['Pachinko', 'Min Jin Lee', 'Historical fiction', 496, 'read', '2026-05-01', '2026-05-30', 5],
+  ['The Secret History', 'Donna Tartt', 'Literary fiction', 576, 'read', '2026-06-04', '2026-07-02', 4],
+  ['Gone Girl', 'Gillian Flynn', 'Mystery and thriller', 432, 'read', '2026-07-05', '2026-07-12', 3],
+  ['Sapiens', 'Yuval Noah Harari', 'History', 464, 'read', '2026-07-20', '2026-08-25', 3],
+  ['Dune', 'Frank Herbert', 'Science fiction', 624, 'read', '2026-09-01', '2026-10-04', 4],
+  ['Normal People', 'Sally Rooney', 'Literary fiction', 288, 'read', '2026-10-10', '2026-10-18', 4],
+  ['The Dispossessed', 'Ursula K. Le Guin', 'Science fiction', 400, 'read', '2026-10-25', '2026-11-16', 5],
+  ['Braiding Sweetgrass', 'Robin Wall Kimmerer', 'Science and nature', 408, 'reading', '2026-11-20', '', 0],
+  ['Middlemarch', 'George Eliot', 'Classics', 880, 'tbr', '', '', 0],
+  ['The Brothers Karamazov', 'Fyodor Dostoevsky', 'Classics', 824, 'tbr', '', '', 0],
+  ['Circe', 'Madeline Miller', 'Fantasy', 400, 'tbr', '', '', 0],
+].map(([title, author, genre, pages, status, started, finished, rating]) =>
+  ({ id: uid(), title, author, genre, pages, status, started, finished, rating, notes: '', cover: '' }));
+
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+function uid() { return Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4); }
+function hash(s) { let h = 2166136261; for (const c of String(s)) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; }
+function parseDate(s) { if (!s) return null; const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); }
+function fmtDate(s) { const d = parseDate(s); return d ? `${d.getDate()} ${MONTHS_FULL[d.getMonth()]} ${d.getFullYear()}` : ''; }
+function today() { const d = new Date(); return new Date(d.getFullYear(), d.getMonth(), d.getDate()); }
+function iso(d) { return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }
+const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+
+function genreColours(genre) {
+  const key = Object.keys(GENRES).find((g) => g.toLowerCase() === String(genre).trim().toLowerCase());
+  if (key) return GENRES[key];
+  const hue = hash(genre) % 360;
+  return [`hsl(${hue} 38% 32%)`, `hsl(${hue} 60% 92%)`];
+}
+
+// ---------- state ----------
+let state = { owner: '', updatedAt: 0, goals: {}, books: [] };
+let year = Math.min(Math.max(new Date().getFullYear(), YEARS[0]), YEARS[YEARS.length - 1]);
+let editingId = null;
+
+function normalise(data) {
+  const out = { owner: data.owner || '', updatedAt: data.updatedAt || 0, goals: { ...(data.goals || {}) }, books: [] };
+  for (const y of YEARS) out.goals[y] = Number(out.goals[y]) > 0 ? Number(out.goals[y]) : 24;
+  for (const b of data.books || []) {
+    if (!b || !b.title) continue;
+    out.books.push({
+      id: b.id || uid(), title: String(b.title), author: b.author || '', genre: b.genre || 'Other',
+      pages: Number(b.pages) || 0, status: ['read', 'reading', 'tbr'].includes(b.status) ? b.status : 'tbr',
+      started: b.started || '', finished: b.finished || '', rating: Number(b.rating) || 0,
+      notes: b.notes || '', cover: b.cover || '',
+    });
+  }
+  return out;
+}
+
+function save() {
+  state.updatedAt = Date.now();
+  try { localStorage.setItem(STORE, JSON.stringify(state)); } catch (e) { /* storage unavailable */ }
+  render();
+}
+
+async function load() {
+  let file = null, local = null;
+  try { const r = await fetch('data/books.json', { cache: 'no-store' }); if (r.ok) file = await r.json(); } catch (e) { /* opened from disk */ }
+  try { local = JSON.parse(localStorage.getItem(STORE)); } catch (e) { /* ignore */ }
+  // The newer of the committed file and this browser's copy wins.
+  const pick = local && (!file || (local.updatedAt || 0) >= (file.updatedAt || 0)) ? local : file;
+  state = normalise(pick || {});
+  if (!state.owner && file && file.owner) state.owner = file.owner;
+  render();
+}
+
+// ---------- derived ----------
+const readIn = (y) => state.books
+  .filter((b) => b.status === 'read' && b.finished && parseDate(b.finished).getFullYear() === y)
+  .sort((a, b) => a.finished.localeCompare(b.finished));
+
+function genreCounts(books) {
+  const m = new Map();
+  for (const b of books) m.set(b.genre, (m.get(b.genre) || 0) + 1);
+  return [...m.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+}
+
+// ---------- render ----------
+function render() {
+  const name = state.owner ? `${state.owner}’s library` : 'library';
+  $('#site-name').textContent = name;
+  document.title = name;
+  $('#years').innerHTML = YEARS.map((y) => `<button data-year="${y}" aria-current="${y === year}">${y}</button>`).join('');
+  $('#genre-list').innerHTML = [...new Set([...Object.keys(GENRES), ...state.books.map((b) => b.genre)])]
+    .map((g) => `<option value="${esc(g)}">`).join('');
+  $('#wrapped-btn').textContent = `${year} in review`;
+  $('#wrapped-btn').disabled = readIn(year).length === 0;
+  $('#wrapped-btn').title = readIn(year).length ? '' : `Finish a book in ${year} to see the review`;
+  renderGoal();
+  renderShelves();
+}
+
+function renderGoal() {
+  const read = readIn(year);
+  const goal = state.goals[year];
+  const n = read.length;
+  const now = today();
+  const start = new Date(year, 0, 1), end = new Date(year, 11, 31);
+  const days = Math.round((end - start) / 864e5) + 1;
+  let pace = '', sub = '', mark = null;
+  if (now < start) {
+    pace = `Begins 1 January ${year}`;
+    sub = `A goal of ${goal} means about one book every ${Math.round(days / goal)} days.`;
+  } else if (now > end) {
+    pace = n >= goal ? 'Goal met' : `${plural(goal - n, 'book')} short`;
+  } else {
+    const elapsed = (Math.round((now - start) / 864e5) + 1) / days;
+    const diff = n - goal * elapsed;
+    mark = elapsed * 100;
+    const left = goal - n, daysLeft = Math.round((end - now) / 864e5) + 1;
+    if (left <= 0) { pace = 'Goal met'; sub = n > goal ? `${plural(n - goal, 'book')} past the goal.` : ''; }
+    else {
+      pace = Math.abs(diff) < 1 ? 'On pace' : diff > 0 ? `${plural(Math.floor(diff), 'book')} ahead of pace` : `${plural(Math.ceil(-diff), 'book')} behind pace`;
+      const every = daysLeft / left;
+      sub = `${plural(left, 'book')} to go with ${plural(daysLeft, 'day')} left. That is ` +
+        (every >= 1.5 ? `one book every ${Math.round(every)} days.` : `about ${Math.ceil(left / daysLeft)} a day.`);
+    }
+  }
+  const pages = read.reduce((s, b) => s + b.pages, 0);
+  if (pages) sub += (sub ? ' ' : '') + `${pages.toLocaleString()} pages read so far.`;
+  $('#goal').innerHTML = `
+    <div class="goal-line">
+      <span class="goal-count">${n}</span>
+      <span class="goal-of">of <button id="goal-edit" title="Change the goal">${goal}</button> books in ${year}</span>
+      <span class="goal-pace">${pace}</span>
+    </div>
+    <div class="meter" role="progressbar" aria-valuemin="0" aria-valuemax="${goal}" aria-valuenow="${Math.min(n, goal)}">
+      <div class="meter-fill" style="width:${Math.min(100, (n / goal) * 100)}%"></div>
+      ${mark !== null ? `<div class="meter-mark" style="left:${mark}%" title="Where the pace line is today"></div>` : ''}
+    </div>
+    <p class="goal-sub">${sub}</p>`;
+}
+
+function spine(b, i) {
+  const [bg, fg] = genreColours(b.genre);
+  const h = hash(b.title + b.author);
+  const pages = b.pages || 300;
+  const width = Math.round(Math.min(64, Math.max(26, 18 + pages / 14)));
+  const height = 66 + (h % 27); // percent of the usable row
+  const lean = h % 11 === 0 && i > 0 ? ' lean' : '';
+  return `<div class="slot"><button class="spine${lean}${width > 52 ? ' wide' : ''}" data-id="${b.id}"
+    style="--bg:${bg};--fg:${fg};width:${width}px;height:calc((var(--row) - 14px) * ${height / 100})"
+    aria-label="${esc(b.title)}${b.author ? ' by ' + esc(b.author) : ''}">
+    <span class="t">${esc(b.title)}</span><span class="a">${esc(b.author.split(' ').slice(-1)[0] || '')}</span></button></div>`;
+}
+
+function shelf(title, note, books, emptyText) {
+  return `<h2 class="shelf-title">${title}<small>${note}</small></h2>
+    <div class="shelf">${books.length ? books.map(spine).join('') : `<p class="empty">${emptyText}</p>`}</div>`;
+}
+
+function renderShelves() {
+  const read = readIn(year);
+  const reading = state.books.filter((b) => b.status === 'reading');
+  const tbr = state.books.filter((b) => b.status === 'tbr');
+  let html = shelf(`Read in ${year}`, read.length ? plural(read.length, 'book') : '', read,
+    state.books.length ? `Nothing finished in ${year} yet.` : 'The shelves are empty. Add a book to begin.');
+  if (reading.length) html += shelf('Reading now', '', reading, '');
+  html += shelf('To be read', tbr.length ? plural(tbr.length, 'book') : '', tbr, 'Nothing waiting.');
+  $('#shelves').innerHTML = html;
+}
+
+// ---------- detail ----------
+function openDetail(id) {
+  const b = state.books.find((x) => x.id === id);
+  if (!b) return;
+  const [bg, fg] = genreColours(b.genre);
+  const dates = b.status === 'tbr' ? 'To be read'
+    : b.status === 'reading' ? `Started ${fmtDate(b.started) || 'recently'}`
+    : [fmtDate(b.started), fmtDate(b.finished)].filter(Boolean).join(' to ');
+  const cover = b.cover
+    ? `<img class="cover" src="${esc(b.cover)}" alt="Front cover of ${esc(b.title)}">`
+    : `<div class="cover fake" style="--bg:${bg};--fg:${fg}">${esc(b.title)}</div>`;
+  const d = $('#book-dialog');
+  d.innerHTML = `<div class="detail">${cover}<div>
+      <h2>${esc(b.title)}</h2>
+      ${b.author ? `<p class="meta">${esc(b.author)}</p>` : ''}
+      <p class="meta"><span class="swatch" style="--bg:${bg}"></span>${esc(b.genre)}${b.pages ? `, ${b.pages} pages` : ''}</p>
+      <p class="meta">${dates}</p>
+      ${b.rating ? `<p class="stars" aria-label="${b.rating} out of 5">${'★'.repeat(b.rating)}${'☆'.repeat(5 - b.rating)}</p>` : ''}
+      ${b.notes ? `<p class="notes">${esc(b.notes)}</p>` : ''}
+    </div></div>
+    <div class="form-actions"><span class="spacer"></span>
+      <button data-edit="${b.id}">Edit</button><button class="primary" data-close>Close</button></div>`;
+  d.showModal();
+}
+
+// ---------- form ----------
+const form = $('#book-form');
+function syncFormFields() {
+  const s = form.elements.status.value;
+  $('#started-label').hidden = s === 'tbr';
+  $('#finished-label').hidden = s !== 'read';
+  $('#rating-label').hidden = s !== 'read';
+  form.elements.finished.required = s === 'read';
+}
+function openForm(id) {
+  editingId = id || null;
+  const b = state.books.find((x) => x.id === id);
+  form.reset();
+  $('#lookup-status').textContent = '';
+  $('#form-title').textContent = b ? 'Edit book' : 'Add a book';
+  $('#delete-btn').hidden = !b;
+  if (b) for (const k of ['title', 'author', 'genre', 'status', 'started', 'finished', 'cover', 'notes']) form.elements[k].value = b[k];
+  if (b) { form.elements.pages.value = b.pages || ''; form.elements.rating.value = b.rating || ''; }
+  else form.elements.finished.value = iso(today());
+  syncFormFields();
+  $('#form-dialog').showModal();
+}
+form.elements.status.addEventListener('change', syncFormFields);
+form.addEventListener('submit', () => {
+  const f = form.elements, s = f.status.value;
+  const data = {
+    title: f.title.value.trim(), author: f.author.value.trim(), genre: f.genre.value.trim() || 'Other',
+    pages: Number(f.pages.value) || 0, status: s,
+    started: s === 'tbr' ? '' : f.started.value, finished: s === 'read' ? f.finished.value : '',
+    rating: s === 'read' ? Number(f.rating.value) || 0 : 0, cover: f.cover.value.trim(), notes: f.notes.value.trim(),
+  };
+  const existing = state.books.find((x) => x.id === editingId);
+  if (existing) Object.assign(existing, data); else state.books.push({ id: uid(), ...data });
+  if (s === 'read' && data.finished) { const y = parseDate(data.finished).getFullYear(); if (YEARS.includes(y)) year = y; }
+  save();
+});
+$('#cancel-btn').addEventListener('click', () => $('#form-dialog').close());
+$('#delete-btn').addEventListener('click', () => {
+  const b = state.books.find((x) => x.id === editingId);
+  if (!b || !confirm(`Delete "${b.title}" from the library?`)) return;
+  state.books = state.books.filter((x) => x.id !== editingId);
+  $('#form-dialog').close();
+  save();
+});
+
+$('#lookup-btn').addEventListener('click', async () => {
+  const title = form.elements.title.value.trim(), status = $('#lookup-status');
+  if (!title) { status.textContent = 'Type a title first.'; return; }
+  status.textContent = 'Searching Open Library.';
+  try {
+    const q = new URLSearchParams({ title, limit: '1', fields: 'title,author_name,number_of_pages_median,cover_i' });
+    if (form.elements.author.value.trim()) q.set('author', form.elements.author.value.trim());
+    const r = await fetch(`https://openlibrary.org/search.json?${q}`);
+    const hit = (await r.json()).docs?.[0];
+    if (!hit) { status.textContent = 'No match found. Fill in the details by hand.'; return; }
+    form.elements.title.value = hit.title || title;
+    if (hit.author_name?.[0]) form.elements.author.value = hit.author_name[0];
+    if (hit.number_of_pages_median && !form.elements.pages.value) form.elements.pages.value = hit.number_of_pages_median;
+    if (hit.cover_i) form.elements.cover.value = `https://covers.openlibrary.org/b/id/${hit.cover_i}-M.jpg`;
+    status.textContent = 'Filled in from Open Library. Check the details and pick a genre.';
+  } catch (e) { status.textContent = 'Open Library could not be reached. Fill in the details by hand.'; }
+});
+
+// ---------- year in review ----------
+const PALETTE = [['#171717', '#f4ecd8'], ['#c8402f', '#fff3e0'], ['#f0c93b', '#1d1a10'], ['#1f4d46', '#e2f5e9'],
+  ['#3a2a6e', '#efe6ff'], ['#f4ecd8', '#7b2d3b'], ['#12506b', '#e6f6ff'], ['#171717', '#f0c93b']];
+let slides = [], slideIx = 0, slideTimer = null;
+
+function persona(books, genres) {
+  const n = books.length, top = genres[0];
+  const avg = books.reduce((s, b) => s + b.pages, 0) / n;
+  if (n >= 4 && top[1] / n >= 0.5) return ['The devotee', `Half or more of the year went to ${top[0].toLowerCase()}. When a genre works, there is no reason to leave.`];
+  if (n >= 5 && genres.length / n >= 0.6) return ['The wanderer', `${genres.length} genres across ${n} books. Almost every book started somewhere new.`];
+  if (avg >= 450) return ['The marathoner', `The average book ran to ${Math.round(avg / 10) * 10} pages. Long books do not scare this reader.`];
+  if (avg > 0 && avg <= 250) return ['The sprinter', `Short books, finished quickly, at roughly ${Math.round(avg / 10) * 10} pages each.`];
+  return ['The regular', `A steady mix of ${genres.length} genres, with ${top[0].toLowerCase()} in the lead.`];
+}
+
+function buildSlides(y) {
+  const books = readIn(y), n = books.length;
+  const genres = genreCounts(books), [topG, topN] = genres[0];
+  const pages = books.reduce((s, b) => s + b.pages, 0);
+  const out = [];
+  out.push(`<p class="kicker">${esc(state.owner || 'Your')}${state.owner ? '’s' : ''} year on the shelf</p>
+    <p class="big">${y}</p><p>${plural(n, 'book')} went from the pile to the shelf. Here is how the year read.</p>`);
+  out.push(`<p class="kicker">Finished in ${y}</p><p class="big">${n}</p><p>${n === 1 ? 'book' : 'books'}${pages ? `, and ${pages.toLocaleString()} pages` : ''}.</p>
+    ${pages && n > 1 ? `<p class="fine">The average book was ${Math.round(pages / n)} pages long.</p>` : ''}`);
+  out.push(`<p class="kicker">The genre of the year</p><p class="mid">${esc(topG)}</p>
+    <p>${topN === n ? `Every book of the year` : `${topN} of ${n} books`}${genres[1] && genres[1][1] === topN ? `, tied with ${esc(genres[1][0].toLowerCase())}` : ''}.</p>
+    <p class="fine">${books.filter((b) => b.genre === topG).slice(0, 3).map((b) => esc(b.title)).join(' · ')}</p>`);
+  if (genres.length > 1) {
+    const shown = genres.slice(0, 5), rest = genres.slice(5).reduce((s, g) => s + g[1], 0);
+    if (rest) shown.push(['Everything else', rest]);
+    out.push(`<p class="kicker">${genres.length} genres, ranked</p>` + shown.map(([g, c], i) =>
+      `<div class="gbar" style="animation-delay:${0.2 + i * 0.18}s"><div class="lab"><span>${i + 1}. ${esc(g)}</span><span>${Math.round((c / n) * 100)}%</span></div>
+       <div class="track"><div class="fill" style="--w:${(c / Math.max(...shown.map((x) => x[1]))) * 100}%"></div></div></div>`).join(''));
+  }
+  const byMonth = Array(12).fill(0);
+  for (const b of books) byMonth[parseDate(b.finished).getMonth()]++;
+  const peak = Math.max(...byMonth);
+  const peaks = byMonth.flatMap((c, i) => (c === peak ? [MONTHS_FULL[i]] : []));
+  const tie = peaks.length > 1;
+  if (n >= 3 && peaks.length <= 4) out.push(`<p class="kicker">The busiest ${tie ? 'months' : 'month'}</p>
+    <p class="mid">${tie ? peaks.slice(0, -1).join(', ') + ' and ' + peaks[peaks.length - 1] : peaks[0]}</p>
+    <div class="months">${byMonth.map((c, i) => `<div class="${c === peak ? 'peak' : ''}"><span style="height:${(c / peak) * 100}%"></span>${MONTHS[i][0]}</div>`).join('')}</div>
+    <p>${plural(peak, 'book')} finished ${tie ? 'in each' : 'that month'}.</p>`);
+  else if (n >= 3) out.push(`<p class="kicker">A steady year</p><p class="mid">No single busiest month</p>
+    <div class="months">${byMonth.map((c, i) => `<div class="${c === peak ? 'peak' : ''}"><span style="height:${(c / peak) * 100}%"></span>${MONTHS[i][0]}</div>`).join('')}</div>
+    <p>${peaks.length} months tied at ${plural(peak, 'book')} each.</p>`);
+  const standouts = [];
+  const rated = books.filter((b) => b.rating).sort((a, b) => b.rating - a.rating);
+  if (rated.length) {
+    const best = rated.filter((b) => b.rating === rated[0].rating);
+    standouts.push([best.length > 1 ? `Rated highest (${best.length} books at ${rated[0].rating} stars)` : `Rated highest, ${rated[0].rating} stars`, best.slice(0, 3).map((b) => b.title).join(', ')]);
+  }
+  const longest = [...books].sort((a, b) => b.pages - a.pages)[0];
+  if (longest.pages) standouts.push([`Longest, ${longest.pages} pages`, longest.title]);
+  const timed = books.filter((b) => b.started && b.pages).map((b) => [b, Math.max(1, Math.round((parseDate(b.finished) - parseDate(b.started)) / 864e5) + 1)]).sort((a, b) => a[1] - b[1]);
+  if (timed.length > 1) standouts.push([`Fastest, ${plural(timed[0][1], 'day')}`, timed[0][0].title]);
+  if (standouts.length) out.push(`<p class="kicker">The standouts</p>` + standouts.map(([k, v]) => `<div class="standout"><small>${esc(k)}</small><strong>${esc(v)}</strong></div>`).join(''));
+  const [pName, pText] = persona(books, genres);
+  out.push(`<p class="kicker">The reader of ${y}</p><p class="mid">${pName}</p><p>${esc(pText)}</p>`);
+  const goal = state.goals[y], over = today() > new Date(y, 11, 31);
+  const next = YEARS.includes(y + 1) ? `<p class="fine">The ${y + 1} goal is set at ${state.goals[y + 1]} books.</p>` : '';
+  out.push(`<p class="kicker">The goal was ${goal} books</p><p class="big">${n}/${goal}</p>
+    <p>${n >= goal ? (n > goal ? `Goal met, with ${plural(n - goal, 'book')} to spare.` : 'Goal met, exactly.') : over ? `${plural(goal - n, 'book')} short this time.` : `${plural(goal - n, 'book')} to go before the year ends.`}</p>${next}`);
+  return out;
+}
+
+function showSlide(i) {
+  if (i >= slides.length) return closeWrapped();
+  slideIx = Math.max(0, i);
+  const [bg, fg] = PALETTE[slideIx % PALETTE.length];
+  const w = $('#wrapped');
+  w.style.setProperty('--wbg', bg); w.style.setProperty('--wfg', fg);
+  $('#wrapped-bars').innerHTML = slides.map((_, k) => `<i class="${k < slideIx ? 'done' : k === slideIx ? 'on' : ''}"><b></b></i>`).join('');
+  $('#wrapped-slide').innerHTML = slides[slideIx];
+  clearTimeout(slideTimer);
+  slideTimer = setTimeout(() => showSlide(slideIx + 1), 8000);
+}
+function openWrapped() {
+  if (!readIn(year).length) return;
+  slides = buildSlides(year);
+  $('#wrapped').hidden = false;
+  document.body.style.overflow = 'hidden';
+  showSlide(0);
+}
+function closeWrapped() {
+  clearTimeout(slideTimer);
+  $('#wrapped').hidden = true;
+  document.body.style.overflow = '';
+}
+$('#wrapped').addEventListener('click', (e) => {
+  if (e.target.closest('#wrapped-close')) return closeWrapped();
+  showSlide(e.clientX < window.innerWidth / 3 ? slideIx - 1 : slideIx + 1);
+});
+document.addEventListener('keydown', (e) => {
+  if ($('#wrapped').hidden) return;
+  if (e.key === 'Escape') closeWrapped();
+  if (e.key === 'ArrowRight' || e.key === ' ') showSlide(slideIx + 1);
+  if (e.key === 'ArrowLeft') showSlide(slideIx - 1);
+});
+
+// ---------- wiring ----------
+$('#years').addEventListener('click', (e) => { const y = e.target.dataset.year; if (y) { year = Number(y); render(); } });
+$('#add-btn').addEventListener('click', () => openForm());
+$('#wrapped-btn').addEventListener('click', openWrapped);
+$('#shelves').addEventListener('click', (e) => { const s = e.target.closest('.spine'); if (s) openDetail(s.dataset.id); });
+$('#book-dialog').addEventListener('click', (e) => {
+  const d = $('#book-dialog');
+  if (e.target === d || e.target.closest('[data-close]')) return d.close();
+  const ed = e.target.closest('[data-edit]');
+  if (ed) { d.close(); openForm(ed.dataset.edit); }
+});
+$('#goal').addEventListener('click', (e) => {
+  if (!e.target.closest('#goal-edit')) return;
+  const v = prompt(`How many books is the goal for ${year}?`, state.goals[year]);
+  const n = Math.round(Number(v));
+  if (v !== null && n > 0) { state.goals[year] = n; save(); }
+});
+
+const menu = $('#menu'), menuBtn = $('#menu-btn');
+menuBtn.addEventListener('click', (e) => { e.stopPropagation(); menu.hidden = !menu.hidden; menuBtn.setAttribute('aria-expanded', String(!menu.hidden)); });
+document.addEventListener('click', () => { menu.hidden = true; menuBtn.setAttribute('aria-expanded', 'false'); });
+$('#export-btn').addEventListener('click', () => {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(state, null, 2) + '\n'], { type: 'application/json' }));
+  a.download = 'books.json';
+  a.click();
+  URL.revokeObjectURL(a.href);
+});
+$('#import-btn').addEventListener('click', () => $('#import-file').click());
+$('#import-file').addEventListener('change', async (e) => {
+  const file = e.target.files[0];
+  if (!file) return;
+  try {
+    const data = normalise(JSON.parse(await file.text()));
+    if (state.books.length && !confirm(`Replace the ${plural(state.books.length, 'book')} in this browser with the ${data.books.length} in the file?`)) return;
+    state = data; save();
+  } catch (err) { alert('That file could not be read as a books.json export.'); }
+  e.target.value = '';
+});
+$('#sample-btn').addEventListener('click', () => {
+  if (state.books.length && !confirm('Add the sample books to the existing library?')) return;
+  state.books.push(...SAMPLE.map((b) => ({ ...b, id: uid() })));
+  year = 2026; save();
+});
+
+load();
+})();

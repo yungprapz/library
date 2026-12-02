@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>library</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="top">
+  <h1 id="site-name">library</h1>
+  <nav class="years" id="years" aria-label="Year"></nav>
+  <div class="actions">
+    <button id="add-btn" class="primary">Add a book</button>
+    <button id="wrapped-btn">Year in review</button>
+    <button id="menu-btn" aria-haspopup="true" aria-expanded="false" aria-label="More options">&#8943;</button>
+    <div id="menu" class="menu" hidden>
+      <button id="export-btn">Export books.json</button>
+      <button id="import-btn">Import books.json</button>
+      <button id="sample-btn">Load sample books</button>
+      <input type="file" id="import-file" accept="application/json,.json" hidden>
+    </div>
+  </div>
+</header>
+
+<main>
+  <section class="goal" id="goal" aria-label="Reading goal"></section>
+  <section id="shelves"></section>
+</main>
+
+<dialog id="book-dialog" class="sheet"></dialog>
+
+<dialog id="form-dialog" class="sheet">
+  <form id="book-form" method="dialog">
+    <h2 id="form-title">Add a book</h2>
+    <label>Title
+      <span class="row">
+        <input name="title" required autocomplete="off">
+        <button type="button" id="lookup-btn">Look up</button>
+      </span>
+    </label>
+    <p class="hint" id="lookup-status" aria-live="polite"></p>
+    <label>Author <input name="author" autocomplete="off"></label>
+    <div class="grid2">
+      <label>Genre <input name="genre" list="genre-list" required autocomplete="off"></label>
+      <label>Pages <input name="pages" type="number" min="1" inputmode="numeric"></label>
+    </div>
+    <datalist id="genre-list"></datalist>
+    <label>Status
+      <select name="status">
+        <option value="read">Read</option>
+        <option value="reading">Reading now</option>
+        <option value="tbr">To be read</option>
+      </select>
+    </label>
+    <div class="grid2">
+      <label id="started-label">Started <input name="started" type="date"></label>
+      <label id="finished-label">Finished <input name="finished" type="date"></label>
+    </div>
+    <label id="rating-label">Rating
+      <select name="rating">
+        <option value="">No rating</option>
+        <option value="5">5 stars</option>
+        <option value="4">4 stars</option>
+        <option value="3">3 stars</option>
+        <option value="2">2 stars</option>
+        <option value="1">1 star</option>
+      </select>
+    </label>
+    <label>Cover image link <input name="cover" type="url" placeholder="Optional" autocomplete="off"></label>
+    <label>Notes <textarea name="notes" rows="3"></textarea></label>
+    <div class="form-actions">
+      <button type="button" id="delete-btn" class="danger" hidden>Delete</button>
+      <span class="spacer"></span>
+      <button type="button" id="cancel-btn">Cancel</button>
+      <button type="submit" class="primary">Save</button>
+    </div>
+  </form>
+</dialog>
+
+<div id="wrapped" class="wrapped" hidden role="dialog" aria-modal="true" aria-label="Year in review">
+  <div class="bars" id="wrapped-bars"></div>
+  <button class="close" id="wrapped-close" aria-label="Close">&times;</button>
+  <div class="slide" id="wrapped-slide"></div>
+  <p class="tap-hint">Tap right for next, left for back</p>
+</div>
+
+<script src="app.js"></script>
+</body>
+</html>
