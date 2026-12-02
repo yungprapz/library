@@ -14,7 +14,7 @@ Then open `http://localhost:8000`. To put it online, turn on GitHub Pages for th
 
 ## Adding books
 
-Use "Add a book" on the page. "Look up" fills in the author, page count and cover from Open Library. Click the goal number to change the goal for the selected year.
+Use "Add a book" on the page. "Look up" fills in the author, page count and cover from Open Library. Click the goal number to change the goal for the selected year. Each book can hold quotes that stood out, one per line. They show when the book is opened, and one appears in the year in review.
 
 Changes are saved in the browser. To keep them permanently and see them on other devices, choose "Export books.json" from the menu and commit the file to `data/books.json`. The page loads whichever copy is newer, the committed file or the browser copy.
 

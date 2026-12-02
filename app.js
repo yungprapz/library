@@ -46,7 +46,7 @@ const SAMPLE = [
   ['The Brothers Karamazov', 'Fyodor Dostoevsky', 'Classics', 824, 'tbr', '', '', 0],
   ['Circe', 'Madeline Miller', 'Fantasy', 400, 'tbr', '', '', 0],
 ].map(([title, author, genre, pages, status, started, finished, rating]) =>
-  ({ id: uid(), title, author, genre, pages, status, started, finished, rating, notes: '', cover: '' }));
+  ({ id: uid(), title, author, genre, pages, status, started, finished, rating, notes: '', cover: '', spine: '', quotes: [] }));
 
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -80,6 +80,7 @@ function normalise(data) {
       pages: Number(b.pages) || 0, status: b.status === 'read' ? 'read' : 'tbr',
       started: b.started || '', finished: b.finished || '', rating: Number(b.rating) || 0,
       notes: b.notes || '', cover: b.cover || '', spine: b.spine || '',
+      quotes: Array.isArray(b.quotes) ? b.quotes.map(String).filter(Boolean) : [],
       palette: Array.isArray(b.palette) ? b.palette : null, coverTried: !!b.coverTried,
     });
   }
@@ -302,6 +303,7 @@ function openDetail(id) {
       ${b.rating ? `<p class="stars" aria-label="${b.rating} out of 5">${'★'.repeat(b.rating)}${'☆'.repeat(5 - b.rating)}</p>` : ''}
       ${b.notes ? `<p class="notes">${esc(b.notes)}</p>` : ''}
     </div></div>
+    ${b.quotes.length ? `<div class="quotes"><h3>Quotes that stood out</h3>${b.quotes.map((q) => `<blockquote>${esc(q)}</blockquote>`).join('')}</div>` : ''}
     <div class="form-actions"><span class="spacer"></span>
       <button data-edit="${b.id}">Edit</button><button class="primary" data-close>Close</button></div>`;
   d.showModal();
@@ -324,8 +326,8 @@ function openForm(id) {
   $('#spine-status').textContent = '';
   $('#form-title').textContent = b ? 'Edit book' : 'Add a book';
   $('#delete-btn').hidden = !b;
-  if (b) for (const k of ['title', 'author', 'genre', 'status', 'started', 'finished', 'cover', 'spine', 'notes']) form.elements[k].value = b[k];
-  if (b) { form.elements.pages.value = b.pages || ''; form.elements.rating.value = b.rating || ''; }
+  if (b) for (const k of ['title', 'author', 'genre', 'status', 'started', 'finished', 'cover', 'spine', 'notes']) form.elements[k].value = b[k] ?? '';
+  if (b) { form.elements.quotes.value = b.quotes.join('\n\n'); form.elements.pages.value = b.pages || ''; form.elements.rating.value = b.rating || ''; }
   else form.elements.finished.value = iso(today());
   syncFormFields();
   $('#form-dialog').showModal();
@@ -338,6 +340,8 @@ form.addEventListener('submit', () => {
     pages: Number(f.pages.value) || 0, status: s,
     started: s === 'tbr' ? '' : f.started.value, finished: s === 'read' ? f.finished.value : '',
     rating: s === 'read' ? Number(f.rating.value) || 0 : 0, cover: f.cover.value.trim(), spine: f.spine.value.trim(), notes: f.notes.value.trim(),
+    // one quote per line; surrounding quotation marks are dropped because the page adds its own
+    quotes: f.quotes.value.split(/\n+/).map((q) => q.trim().replace(/^["\u201c\u2018']+|["\u201d\u2019']+$/g, '').trim()).filter(Boolean),
   };
   const existing = state.books.find((x) => x.id === editingId);
   if (existing && existing.cover !== data.cover) Object.assign(existing, { palette: null, paletteTried: false, coverTried: true });
@@ -451,6 +455,13 @@ function buildSlides(y) {
   const timed = books.filter((b) => b.started && b.pages).map((b) => [b, Math.max(1, Math.round((parseDate(b.finished) - parseDate(b.started)) / 864e5) + 1)]).sort((a, b) => a[1] - b[1]);
   if (timed.length > 1) standouts.push([`Fastest, ${plural(timed[0][1], 'day')}`, timed[0][0].title]);
   if (standouts.length) out.push(`<p class="kicker">The standouts</p>` + standouts.map(([k, v]) => `<div class="standout"><small>${esc(k)}</small><strong>${esc(v)}</strong></div>`).join(''));
+  const quoted = books.flatMap((b) => b.quotes.map((q) => [q, b])).filter(([q]) => q.length <= 280);
+  if (quoted.length) {
+    const [q, b] = quoted[hash(String(y) + quoted.length) % quoted.length];
+    out.push(`<p class="kicker">A line that stayed</p><p class="quote">\u201c${esc(q)}\u201d</p>
+      <p class="fine">${esc(b.title)}${b.author ? ', ' + esc(b.author) : ''}</p>
+      ${quoted.length > 1 ? `<p class="fine">One of ${quoted.length} quotes saved in ${y}.</p>` : ''}`);
+  }
   const [pName, pText] = persona(books, genres);
   out.push(`<p class="kicker">The reader of ${y}</p><p class="mid">${pName}</p><p>${esc(pText)}</p>`);
   const goal = state.goals[y], over = today() > new Date(y, 11, 31);
