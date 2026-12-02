@@ -69,6 +69,7 @@ function genreColours(genre) {
 let state = { owner: '', updatedAt: 0, goals: {}, books: [] };
 let year = Math.min(Math.max(new Date().getFullYear(), YEARS[0]), YEARS[YEARS.length - 1]);
 let editingId = null;
+let justAdded = null; // the spine that drops onto the shelf after a save
 
 function normalise(data) {
   const out = { owner: data.owner || '', updatedAt: data.updatedAt || 0, goals: { ...(data.goals || {}) }, books: [] };
@@ -153,25 +154,30 @@ function renderGoal() {
     const left = goal - n, daysLeft = Math.round((end - now) / 864e5) + 1;
     if (left <= 0) { pace = 'Goal met'; sub = n > goal ? `${plural(n - goal, 'book')} past the goal.` : ''; }
     else {
-      pace = Math.abs(diff) < 1 ? 'On pace' : diff > 0 ? `${plural(Math.floor(diff), 'book')} ahead of pace` : `${plural(Math.ceil(-diff), 'book')} behind pace`;
       const every = daysLeft / left;
-      sub = `${plural(left, 'book')} to go with ${plural(daysLeft, 'day')} left. That is ` +
-        (every >= 1.5 ? `one book every ${Math.round(every)} days.` : `about ${Math.ceil(left / daysLeft)} a day.`);
+      pace = Math.abs(diff) < 1 ? 'Right on pace' : diff > 0 ? `${plural(Math.floor(diff), 'book')} ahead of pace` : `${plural(left, 'book')} to go`;
+      sub = diff > -1 ? `${plural(left, 'book')} to go with ${plural(daysLeft, 'day')} left.`
+        : every >= 5 ? `${plural(daysLeft, 'day')} left, so one book every ${Math.round(every)} days gets there.`
+        : `${plural(daysLeft, 'day')} left. Every book still counts, and the goal can be changed at any time.`;
     }
   }
   const pages = read.reduce((s, b) => s + b.pages, 0);
-  if (pages) sub += (sub ? ' ' : '') + `${pages.toLocaleString()} pages read so far.`;
+  const top = genreCounts(read)[0], quotes = read.reduce((s, b) => s + b.quotes.length, 0);
+  const chips = [[n ? n : '0', n === 1 ? 'book read' : 'books read'], pages ? [pages.toLocaleString(), 'pages'] : null,
+    top ? [esc(top[0]), 'top genre'] : null, quotes ? [quotes, quotes === 1 ? 'quote saved' : 'quotes saved'] : null].filter(Boolean);
   $('#goal').innerHTML = `
     <div class="goal-line">
       <span class="goal-count">${n}</span>
-      <span class="goal-of">of <button id="goal-edit" title="Change the goal">${goal}</button> books in ${year}</span>
+      <span class="goal-of">of ${goal} books in ${year}</span>
+      <button id="goal-edit" class="small">Change goal</button>
       <span class="goal-pace">${pace}</span>
     </div>
     <div class="meter" role="progressbar" aria-valuemin="0" aria-valuemax="${goal}" aria-valuenow="${Math.min(n, goal)}">
       <div class="meter-fill" style="width:${Math.min(100, (n / goal) * 100)}%"></div>
       ${mark !== null ? `<div class="meter-mark" style="left:${mark}%" title="Where the pace line is today"></div>` : ''}
     </div>
-    <p class="goal-sub">${sub}</p>`;
+    <p class="goal-sub">${sub}</p>
+    ${n ? `<ul class="chips">${chips.slice(1).map(([v, l]) => `<li><strong>${v}</strong> ${l}</li>`).join('')}</ul>` : ''}`;
 }
 
 function spine(b, i) {
@@ -191,7 +197,7 @@ function spine(b, i) {
   const src = b.spine || (b.palette && b.palette[2]) || '';
   const kind = b.spine ? ' img' : src ? ' art' : '';
   const img = src ? `;--img:url('${encodeURI(src).replace(/'/g, '%27')}')` : '';
-  return `<div class="slot"><button class="spine${lean}${lines > 1 ? ' wide' : ''}${small ? ' small' : ''}${kind}" data-id="${b.id}"
+  return `<div class="slot"><button class="spine${lean}${lines > 1 ? ' wide' : ''}${small ? ' tight' : ''}${kind}${b.id === justAdded ? ' new' : ''}" data-id="${b.id}" title="${esc(b.title)}${b.author ? ' by ' + esc(b.author) : ''}"
     style="--bg:${bg};--fg:${fg}${img};width:${width}px;height:calc((var(--row) - 14px) * ${height / 100})"
     aria-label="${esc(b.title)}${b.author ? ' by ' + esc(b.author) : ''}">
     <span class="t">${esc(b.title)}</span>${showAuthor ? `<span class="a">${esc(surname)}</span>` : ''}</button></div>`;
@@ -270,18 +276,56 @@ async function enrich() {
   } finally { enriching = false; }
 }
 
-function shelf(title, note, books, emptyText) {
-  return `<h2 class="shelf-title">${title}<small>${note}</small></h2>
+function shelf(title, note, books, emptyText, extra = '') {
+  return `<div class="shelf-head"><h2 class="shelf-title">${title}<small>${note}</small></h2>${extra}</div>
     <div class="shelf">${books.length ? books.map(spine).join('') : `<p class="empty">${emptyText}</p>`}</div>`;
 }
 
 function renderShelves() {
   const read = readIn(year);
   const tbr = state.books.filter((b) => b.status === 'tbr');
-  let html = shelf(`Read in ${year}`, read.length ? plural(read.length, 'book') : '', read,
-    state.books.length ? `Nothing finished in ${year} yet.` : 'The shelves are empty. Add a book to begin.');
-  html += shelf('To be read', tbr.length ? plural(tbr.length, 'book') : '', tbr, 'Nothing waiting.');
+  if (!state.books.length) {
+    $('#shelves').innerHTML = `<div class="welcome"><h2>The shelves are waiting</h2>
+      <p>Add the first book to start the ${year} shelf, or load a sample set to look around.</p>
+      <p><button class="primary" data-act="add">Add a book</button> <button data-act="sample">Load sample books</button></p></div>`;
+    return;
+  }
+  let html = shelf(`Read in ${year}`, read.length ? plural(read.length, 'book') : '', read, `Nothing finished in ${year} yet. The first one goes here.`);
+  html += shelf('To be read', tbr.length ? plural(tbr.length, 'book') : '', tbr, 'Nothing waiting. Add a book and mark it to be read.',
+    tbr.length > 1 ? '<button class="small" data-act="pick">Pick my next read</button>' : '');
   $('#shelves').innerHTML = html;
+  justAdded = null;
+}
+
+// ---------- feedback: toasts and confetti ----------
+let toastTimer = null;
+function toast(text, action, onAction) {
+  const t = $('#toast');
+  t.innerHTML = `<span>${esc(text)}</span>${action ? `<button class="small">${esc(action)}</button>` : ''}`;
+  if (action) t.querySelector('button').onclick = () => { t.hidden = true; onAction(); };
+  t.hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { t.hidden = true; }, action ? 7000 : 4000);
+}
+function confetti(big) {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const box = document.createElement('div');
+  box.className = 'confetti';
+  const colours = ['#e8b4a0', '#f2d98d', '#b9d4bd', '#c9bfe6', '#f0c4cf', '#a9cfe0'];
+  for (let i = 0; i < (big ? 90 : 36); i++) {
+    const c = document.createElement('i');
+    c.style.cssText = `left:${Math.random() * 100}%;background:${colours[i % colours.length]};animation-delay:${Math.random() * 0.5}s;` +
+      `animation-duration:${1.6 + Math.random() * 1.4}s;--drift:${(Math.random() - 0.5) * 160}px;--spin:${Math.random() * 720 - 360}deg`;
+    box.appendChild(c);
+  }
+  document.body.appendChild(box);
+  setTimeout(() => box.remove(), 3600);
+}
+function celebrate(b) {
+  const y = parseDate(b.finished).getFullYear(), n = readIn(y).length, goal = state.goals[y];
+  if (!goal) return toast(`"${b.title}" is on the shelf.`);
+  confetti(n === goal);
+  toast(n === goal ? `Goal met. ${n} books in ${y}.` : n > goal ? `${n} books in ${y}, ${n - goal} past the goal.` : `"${b.title}" is on the shelf. ${n} of ${goal} for ${y}.`);
 }
 
 // ---------- detail ----------
@@ -305,12 +349,21 @@ function openDetail(id) {
     </div></div>
     ${b.quotes.length ? `<div class="quotes"><h3>Quotes that stood out</h3>${b.quotes.map((q) => `<blockquote>${esc(q)}</blockquote>`).join('')}</div>` : ''}
     <div class="form-actions"><span class="spacer"></span>
-      <button data-edit="${b.id}">Edit</button><button class="primary" data-close>Close</button></div>`;
+      <button data-edit="${b.id}">Edit</button>
+      ${b.status === 'tbr' ? `<button data-close>Close</button><button class="primary" data-finish="${b.id}">Mark as read</button>` : '<button class="primary" data-close>Close</button>'}</div>`;
   d.showModal();
 }
 
 // ---------- form ----------
 const form = $('#book-form');
+function setStars(n) {
+  form.elements.rating.value = n || '';
+  document.querySelectorAll('#stars button').forEach((s, i) => { s.textContent = i < n ? '★' : '☆'; s.setAttribute('aria-pressed', String(i < n)); });
+}
+$('#stars').addEventListener('click', (e) => {
+  const s = e.target.closest('button');
+  if (s) setStars(Number(s.dataset.n) === Number(form.elements.rating.value) ? 0 : Number(s.dataset.n)); // tap the same star again to clear
+});
 function syncFormFields() {
   const s = form.elements.status.value;
   $('#started-label').hidden = s === 'tbr';
@@ -327,8 +380,9 @@ function openForm(id) {
   $('#form-title').textContent = b ? 'Edit book' : 'Add a book';
   $('#delete-btn').hidden = !b;
   if (b) for (const k of ['title', 'author', 'genre', 'status', 'started', 'finished', 'cover', 'spine', 'notes']) form.elements[k].value = b[k] ?? '';
-  if (b) { form.elements.quotes.value = b.quotes.join('\n\n'); form.elements.pages.value = b.pages || ''; form.elements.rating.value = b.rating || ''; }
+  if (b) { form.elements.quotes.value = b.quotes.join('\n\n'); form.elements.pages.value = b.pages || ''; }
   else form.elements.finished.value = iso(today());
+  setStars(b ? b.rating : 0);
   syncFormFields();
   $('#form-dialog').showModal();
 }
@@ -345,9 +399,14 @@ form.addEventListener('submit', () => {
   };
   const existing = state.books.find((x) => x.id === editingId);
   if (existing && existing.cover !== data.cover) Object.assign(existing, { palette: null, paletteTried: false, coverTried: true });
-  if (existing) Object.assign(existing, data); else state.books.push({ id: uid(), ...data });
+  const wasRead = existing && existing.status === 'read';
+  const book = existing ? Object.assign(existing, data) : { id: uid(), ...data };
+  if (!existing) state.books.push(book);
   if (s === 'read' && data.finished) { const y = parseDate(data.finished).getFullYear(); if (YEARS.includes(y)) year = y; }
+  if (!existing || (s === 'read' && !wasRead)) justAdded = book.id;
   save();
+  if (s === 'read' && !wasRead) celebrate(book);
+  else toast(existing ? 'Changes saved.' : `"${book.title}" added to the to-be-read shelf.`);
 });
 // A spine photo is shrunk and stored with the book, so it needs no hosting.
 $('#spine-file').addEventListener('change', (e) => {
@@ -374,10 +433,12 @@ $('#spine-pick').addEventListener('click', () => $('#spine-file').click());
 $('#cancel-btn').addEventListener('click', () => $('#form-dialog').close());
 $('#delete-btn').addEventListener('click', () => {
   const b = state.books.find((x) => x.id === editingId);
-  if (!b || !confirm(`Delete "${b.title}" from the library?`)) return;
-  state.books = state.books.filter((x) => x.id !== editingId);
+  if (!b) return;
+  const at = state.books.indexOf(b);
+  state.books.splice(at, 1);
   $('#form-dialog').close();
   save();
+  toast(`"${b.title}" removed.`, 'Undo', () => { state.books.splice(at, 0, b); save(); });
 });
 
 $('#lookup-btn').addEventListener('click', async () => {
@@ -513,14 +574,45 @@ $('#shelves').addEventListener('click', (e) => { const s = e.target.closest('.sp
 $('#book-dialog').addEventListener('click', (e) => {
   const d = $('#book-dialog');
   if (e.target === d || e.target.closest('[data-close]')) return d.close();
+  const fin = e.target.closest('[data-finish]');
+  if (fin) {
+    const b = state.books.find((x) => x.id === fin.dataset.finish);
+    Object.assign(b, { status: 'read', finished: iso(today()) });
+    year = Math.min(Math.max(today().getFullYear(), YEARS[0]), YEARS[YEARS.length - 1]);
+    justAdded = b.id; d.close(); save(); celebrate(b);
+    toast(`"${b.title}" finished. Add a rating or a quote?`, 'Add', () => openForm(b.id));
+    return;
+  }
   const ed = e.target.closest('[data-edit]');
   if (ed) { d.close(); openForm(ed.dataset.edit); }
 });
+const goalDialog = $('#goal-dialog'), goalInput = $('#goal-input');
 $('#goal').addEventListener('click', (e) => {
   if (!e.target.closest('#goal-edit')) return;
-  const v = prompt(`How many books is the goal for ${year}?`, state.goals[year]);
-  const n = Math.round(Number(v));
-  if (v !== null && n > 0) { state.goals[year] = n; save(); }
+  $('#goal-title').textContent = `Reading goal for ${year}`;
+  goalInput.value = state.goals[year];
+  goalDialog.showModal();
+});
+goalDialog.addEventListener('click', (e) => {
+  const step = e.target.closest('[data-step]');
+  if (step) goalInput.value = Math.max(1, (Number(goalInput.value) || 0) + Number(step.dataset.step));
+  if (e.target === goalDialog || e.target.closest('[data-cancel]')) goalDialog.close();
+});
+$('#goal-form').addEventListener('submit', () => {
+  const n = Math.round(Number(goalInput.value));
+  if (n > 0 && n !== state.goals[year]) { state.goals[year] = n; save(); toast(`Goal for ${year} set to ${plural(n, 'book')}.`); }
+});
+$('#shelves').addEventListener('click', (e) => {
+  const act = e.target.closest('[data-act]')?.dataset.act;
+  if (act === 'add') openForm();
+  if (act === 'sample') $('#sample-btn').click();
+  if (act === 'pick') {
+    const tbr = [...document.querySelectorAll('.shelf')].pop().querySelectorAll('.spine');
+    const el = tbr[Math.floor(Math.random() * tbr.length)];
+    el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    el.classList.remove('picked'); void el.offsetWidth; el.classList.add('picked');
+    toast(`Next up: ${el.querySelector('.t').textContent}.`, 'Open', () => openDetail(el.dataset.id));
+  }
 });
 
 const menu = $('#menu'), menuBtn = $('#menu-btn');

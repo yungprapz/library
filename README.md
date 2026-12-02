@@ -20,6 +20,13 @@ Changes are saved in the browser. To keep them permanently and see them on other
 
 "Load sample books" in the menu adds a demonstration set, which is useful for previewing the shelves and the year in review.
 
+## Small touches
+
+- Finishing a book drops its spine onto the shelf with a short burst of confetti, and a larger one when the goal is met.
+- "Mark as read" on a to-be-read book moves it to the shelf in one step.
+- "Pick my next read" chooses a book from the to-be-read shelf at random.
+- Removing a book can be undone from the message that follows.
+
 ## Spines
 
 No public source publishes images of real book spines. Open Library, Google Books and the Internet Archive all hold front covers only. The site therefore works in two steps.

@@ -13,7 +13,7 @@
   <div class="actions">
     <button id="add-btn" class="primary">Add a book</button>
     <button id="wrapped-btn">Year in review</button>
-    <button id="menu-btn" aria-haspopup="true" aria-expanded="false" aria-label="More options">&#8943;</button>
+    <button id="menu-btn" aria-haspopup="true" aria-expanded="false" aria-label="More options" title="More options">&#8943;</button>
     <div id="menu" class="menu" hidden>
       <button id="export-btn">Export books.json</button>
       <button id="import-btn">Import books.json</button>
@@ -56,16 +56,12 @@
       <label id="started-label">Started <input name="started" type="date"></label>
       <label id="finished-label">Finished <input name="finished" type="date"></label>
     </div>
-    <label id="rating-label">Rating
-      <select name="rating">
-        <option value="">No rating</option>
-        <option value="5">5 stars</option>
-        <option value="4">4 stars</option>
-        <option value="3">3 stars</option>
-        <option value="2">2 stars</option>
-        <option value="1">1 star</option>
-      </select>
-    </label>
+    <div id="rating-label" class="field">Rating
+      <input type="hidden" name="rating">
+      <div id="stars" class="star-input" role="group" aria-label="Rating out of 5">
+        <button type="button" data-n="1" aria-label="1 star">☆</button><button type="button" data-n="2" aria-label="2 stars">☆</button><button type="button" data-n="3" aria-label="3 stars">☆</button><button type="button" data-n="4" aria-label="4 stars">☆</button><button type="button" data-n="5" aria-label="5 stars">☆</button>
+      </div>
+    </div>
     <label>Cover image link <input name="cover" type="url" placeholder="Optional" autocomplete="off"></label>
     <label>Spine photo
       <span class="row">
@@ -85,6 +81,21 @@
     </div>
   </form>
 </dialog>
+
+<dialog id="goal-dialog" class="sheet narrow">
+  <form id="goal-form" method="dialog">
+    <h2 id="goal-title">Reading goal</h2>
+    <p class="hint">Pick a number that feels good. It can be changed at any time.</p>
+    <div class="stepper">
+      <button type="button" data-step="-1" aria-label="One fewer">&minus;</button>
+      <input id="goal-input" type="number" min="1" max="999" required inputmode="numeric" aria-label="Books">
+      <button type="button" data-step="1" aria-label="One more">+</button>
+    </div>
+    <div class="form-actions"><span class="spacer"></span><button type="button" data-cancel>Cancel</button><button type="submit" class="primary">Save goal</button></div>
+  </form>
+</dialog>
+
+<div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
 
 <div id="wrapped" class="wrapped" hidden role="dialog" aria-modal="true" aria-label="Year in review">
   <div class="bars" id="wrapped-bars"></div>
