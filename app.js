@@ -41,7 +41,7 @@ const SAMPLE = [
   ['Dune', 'Frank Herbert', 'Science fiction', 624, 'read', '2026-09-01', '2026-10-04', 4],
   ['Normal People', 'Sally Rooney', 'Literary fiction', 288, 'read', '2026-10-10', '2026-10-18', 4],
   ['The Dispossessed', 'Ursula K. Le Guin', 'Science fiction', 400, 'read', '2026-10-25', '2026-11-16', 5],
-  ['Braiding Sweetgrass', 'Robin Wall Kimmerer', 'Science and nature', 408, 'reading', '2026-11-20', '', 0],
+  ['Braiding Sweetgrass', 'Robin Wall Kimmerer', 'Science and nature', 408, 'tbr', '', '', 0],
   ['Middlemarch', 'George Eliot', 'Classics', 880, 'tbr', '', '', 0],
   ['The Brothers Karamazov', 'Fyodor Dostoevsky', 'Classics', 824, 'tbr', '', '', 0],
   ['Circe', 'Madeline Miller', 'Fantasy', 400, 'tbr', '', '', 0],
@@ -77,7 +77,7 @@ function normalise(data) {
     if (!b || !b.title) continue;
     out.books.push({
       id: b.id || uid(), title: String(b.title), author: b.author || '', genre: b.genre || 'Other',
-      pages: Number(b.pages) || 0, status: ['read', 'reading', 'tbr'].includes(b.status) ? b.status : 'tbr',
+      pages: Number(b.pages) || 0, status: b.status === 'read' ? 'read' : 'tbr',
       started: b.started || '', finished: b.finished || '', rating: Number(b.rating) || 0,
       notes: b.notes || '', cover: b.cover || '', spine: b.spine || '',
       palette: Array.isArray(b.palette) ? b.palette : null, coverTried: !!b.coverTried,
@@ -276,11 +276,9 @@ function shelf(title, note, books, emptyText) {
 
 function renderShelves() {
   const read = readIn(year);
-  const reading = state.books.filter((b) => b.status === 'reading');
   const tbr = state.books.filter((b) => b.status === 'tbr');
   let html = shelf(`Read in ${year}`, read.length ? plural(read.length, 'book') : '', read,
     state.books.length ? `Nothing finished in ${year} yet.` : 'The shelves are empty. Add a book to begin.');
-  if (reading.length) html += shelf('Reading now', '', reading, '');
   html += shelf('To be read', tbr.length ? plural(tbr.length, 'book') : '', tbr, 'Nothing waiting.');
   $('#shelves').innerHTML = html;
 }
@@ -291,7 +289,6 @@ function openDetail(id) {
   if (!b) return;
   const [bg, fg] = genreColours(b.genre);
   const dates = b.status === 'tbr' ? 'To be read'
-    : b.status === 'reading' ? `Started ${fmtDate(b.started) || 'recently'}`
     : [fmtDate(b.started), fmtDate(b.finished)].filter(Boolean).join(' to ');
   const cover = b.cover
     ? `<img class="cover" src="${esc(b.cover)}" alt="Front cover of ${esc(b.title)}">`
