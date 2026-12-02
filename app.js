@@ -399,8 +399,8 @@ $('#lookup-btn').addEventListener('click', async () => {
 });
 
 // ---------- year in review ----------
-const PALETTE = [['#171717', '#f4ecd8'], ['#c8402f', '#fff3e0'], ['#f0c93b', '#1d1a10'], ['#1f4d46', '#e2f5e9'],
-  ['#3a2a6e', '#efe6ff'], ['#f4ecd8', '#7b2d3b'], ['#12506b', '#e6f6ff'], ['#171717', '#f0c93b']];
+const PALETTE = [['#f3e9dc', '#5b4a3f'], ['#ecd0c3', '#5e3d33'], ['#f2e3b3', '#5c4c22'], ['#d3e3d5', '#35523f'],
+  ['#ddd6ec', '#4a3d69'], ['#f6e0db', '#7a4652'], ['#d2e3eb', '#31566a'], ['#e9e2d0', '#5b4a3f']];
 let slides = [], slideIx = 0, slideTimer = null;
 
 function persona(books, genres) {
