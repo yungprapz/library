@@ -6,11 +6,12 @@
   --soft: #ebe3d6;
   --plank: #cdb8a0;
   --accent: #846d5b;
+  --reward-gold: #785221;
   --on-accent: #fbf7f1;
   --serif: "EB Garamond", Garamond, "Cormorant Garamond", "Iowan Old Style", "Palatino Linotype", Georgia, serif;
 }
 @media (prefers-color-scheme: dark) {
-  :root { --paper: #2b2724; --ink: #e6ddd1; --grey: #a79d91; --rule: #4d453e; --soft: #38332e; --plank: #6f5e4f; --accent: #bfa58c; --on-accent: #2b2724; }
+  :root { --paper: #2b2724; --ink: #e6ddd1; --grey: #a79d91; --rule: #4d453e; --soft: #38332e; --plank: #6f5e4f; --accent: #bfa58c; --on-accent: #2b2724; --reward-gold: #e8be79; }
 }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
@@ -60,6 +61,28 @@ main { max-width: 1100px; margin: 0 auto; padding: 0 1rem 4rem; }
 .meter-mark { position: absolute; top: -5px; bottom: -5px; width: 1px; background: var(--grey); }
 .goal-sub { color: var(--grey); font-size: .9rem; margin: .5rem 0 0; }
 
+.reading-rewards {
+  margin-top: .75rem; padding: .75rem 1rem; border: 1px solid var(--rule);
+  border-radius: 12px; background: color-mix(in srgb, var(--soft) 42%, var(--paper));
+}
+.reading-rewards:empty { display: none; }
+.rewards-header, .reward-row { display: flex; align-items: center; gap: .35rem .8rem; flex-wrap: wrap; }
+.rewards-header h2 { margin: 0; font-size: 1rem; font-weight: 600; }
+.reward-stars {
+  color: var(--reward-gold); letter-spacing: .12em; white-space: nowrap; font-size: 1.15rem;
+}
+.reward-progress, .reward-history { color: var(--grey); font-size: .9rem; }
+.reward-row { justify-content: space-between; margin-top: .4rem; overflow-wrap: anywhere; }
+.reward-row > span { flex: 1 1 12rem; }
+.reward-earned { border-top: 1px solid var(--rule); padding-top: .55rem; margin-top: .55rem; }
+.reward-label { display: block; }
+.reward-history { margin-top: .55rem; }
+.reward-history summary { cursor: pointer; }
+#surprise-seal {
+  display: block; width: 100%; height: auto; border-radius: 8px; touch-action: none; cursor: crosshair;
+}
+#surprise-dialog .form-actions { justify-content: end; flex-wrap: wrap; }
+
 /* shelves */
 .shelf-title {
   font-size: 1.05rem; font-weight: 500; margin: 2.2rem 0 .2rem; text-decoration: underline; text-decoration-color: var(--rule); text-underline-offset: 5px;
@@ -72,7 +95,13 @@ main { max-width: 1100px; margin: 0 auto; padding: 0 1rem 4rem; }
   border-radius: 0 0 4px 4px;
   background-size: 100% var(--row);
 }
-.slot { height: var(--row); padding-bottom: 10px; display: flex; align-items: flex-end; }
+.slot { height: var(--row); padding-bottom: 10px; display: flex; align-items: flex-end; position: relative; }
+.spine-marker, .marker-key {
+  width: .6rem; height: .8rem; background: #e8bc66; border: 1px solid #79531d;
+  border-radius: 2px 2px 2px 5px;
+}
+.spine-marker { position: absolute; bottom: 12px; left: 50%; transform: translateX(-50%); pointer-events: none; }
+.marker-key { display: inline-block; margin-right: .28rem; vertical-align: -.08rem; }
 .spine {
   --shade: linear-gradient(90deg, rgba(0,0,0,.42), rgba(0,0,0,.08) 14%, rgba(255,255,255,.2) 30%, rgba(255,255,255,0) 52%, rgba(0,0,0,.12) 80%, rgba(0,0,0,.4));
   --cloth: repeating-linear-gradient(0deg, rgba(255,255,255,.035) 0 1px, transparent 1px 3px),
@@ -148,6 +177,7 @@ form .row button { margin-top: .15rem; white-space: nowrap; }
 .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0 .8rem; }
 .hint { color: var(--grey); font-size: .85rem; margin: .3rem 0 0; min-height: 1em; font-style: italic; }
 .form-actions { display: flex; gap: .5rem; margin-top: 1.4rem; }
+.detail-actions { justify-content: end; flex-wrap: wrap; }
 .spacer { flex: 1; }
 
 /* year in review */

@@ -3,6 +3,15 @@
 
 const YEARS = [2026, 2027];
 const STORE = 'library-v1';
+const STARS_PER_PRIZE = 5;
+const SURPRISES = [
+  'Take yourself on a library date. Pick any book by its cover and read the first chapter somewhere cosy.',
+  'Give yourself an uninterrupted reading hour with your favourite drink and your phone on silent.',
+  'Take your book or audiobook somewhere new: a park bench, a quiet room, or a favourite walking route.',
+  'Have a book-to-screen night. Pick an adaptation you can watch or borrow and make a favourite snack.',
+  'Ask a friend for a surprise book recommendation, then make an afternoon of finding a copy to borrow.',
+  'Revisit a favourite book for an evening and pick one line to save.',
+];
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const MONTHS_FULL = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 
@@ -66,19 +75,32 @@ function genreColours(genre) {
 }
 
 // ---------- state ----------
-let state = { owner: '', updatedAt: 0, goals: {}, books: [] };
+let state = { owner: '', updatedAt: 0, goals: {}, books: [], rewards: normaliseRewards() };
 let year = Math.min(Math.max(new Date().getFullYear(), YEARS[0]), YEARS[YEARS.length - 1]);
 let editingId = null;
 let justAdded = null; // the spine that drops onto the shelf after a save
 
+function normaliseRewards(rewards) {
+  return {
+    nextPrize: typeof rewards?.nextPrize === 'string' ? rewards.nextPrize : '',
+    earnedBookIds: Array.isArray(rewards?.earnedBookIds) ? [...new Set(rewards.earnedBookIds.map(String))] : [],
+    prizes: Array.isArray(rewards?.prizes) ? rewards.prizes.filter(p =>
+      p && typeof p.id === 'string' && typeof p.label === 'string' &&
+      (p.kind === 'personal' || p.kind === 'surprise')) : [],
+  };
+}
+
 function normalise(data) {
-  const out = { owner: data.owner || '', updatedAt: data.updatedAt || 0, goals: { ...(data.goals || {}) }, books: [] };
+  const out = { owner: data.owner || '', updatedAt: data.updatedAt || 0, goals: { ...(data.goals || {}) }, books: [],
+    rewards: normaliseRewards(data.rewards) };
   for (const y of YEARS) out.goals[y] = Number(out.goals[y]) > 0 ? Number(out.goals[y]) : 24;
   for (const b of data.books || []) {
     if (!b || !b.title) continue;
     out.books.push({
-      id: b.id || uid(), title: String(b.title), author: b.author || '', genre: b.genre || 'Other',
+      id: b.id ? String(b.id) : uid(), title: String(b.title), author: b.author || '', genre: b.genre || 'Other',
       pages: Number(b.pages) || 0, status: b.status === 'read' ? 'read' : 'tbr',
+      inProgress: b.status !== 'read' && (typeof b.inProgress === 'boolean' ? b.inProgress : /\bIn progress since\b/i.test(b.notes || '')),
+      sample: b.sample === true,
       started: b.started || '', finished: b.finished || '', rating: Number(b.rating) || 0,
       notes: b.notes || '', cover: b.cover || '', spine: b.spine || '',
       quotes: Array.isArray(b.quotes) ? b.quotes.map(String).filter(Boolean) : [],
@@ -90,10 +112,14 @@ function normalise(data) {
 
 function save() {
   state.updatedAt = Date.now();
+  let saved = true;
   try { localStorage.setItem(STORE, JSON.stringify(state)); } catch (e) {
+    saved = false;
     if (e && /quota/i.test(e.name + e.message)) alert('The browser storage is full. Export books.json from the menu so nothing is lost, then remove a few spine photos.');
+    else alert('The browser could not save your changes. Export books.json from the menu to keep a copy.');
   }
   render();
+  return saved;
 }
 
 async function load() {
@@ -130,6 +156,7 @@ function render() {
   $('#wrapped-btn').disabled = readIn(year).length === 0;
   $('#wrapped-btn').title = readIn(year).length ? '' : `Finish a book in ${year} to see the review`;
   renderGoal();
+  renderRewards();
   renderShelves();
   enrich();
 }
@@ -180,6 +207,49 @@ function renderGoal() {
     ${n ? `<ul class="chips">${chips.slice(1).map(([v, l]) => `<li><strong>${v}</strong> ${l}</li>`).join('')}</ul>` : ''}`;
 }
 
+function awardBook(b) {
+  const { earnedBookIds, prizes, nextPrize } = state.rewards;
+  if (b.sample || earnedBookIds.includes(String(b.id))) return false;
+  earnedBookIds.push(String(b.id));
+  if (nextPrize) {
+    prizes.push({ id: uid(), kind: 'personal', label: nextPrize, claimed: false });
+    state.rewards.nextPrize = '';
+  }
+  if (earnedBookIds.length % STARS_PER_PRIZE === 0) {
+    prizes.push({ id: uid(), kind: 'surprise', label: '', claimed: false });
+  }
+  return true;
+}
+
+function renderRewards() {
+  const { earnedBookIds, prizes, nextPrize } = state.rewards;
+  const total = earnedBookIds.length;
+  const progress = total % STARS_PER_PRIZE;
+  const stars = Array.from({ length: STARS_PER_PRIZE }, (_, i) => i < progress ? '★' : '☆').join('');
+  const available = prizes.filter(p => !p.claimed);
+  const claimed = prizes.filter(p => p.claimed);
+  $('#reading-rewards').innerHTML = `
+    <div class="rewards-header">
+      <h2 id="rewards-title">Reading rewards</h2>
+      <span class="reward-stars" aria-hidden="true">${stars}</span>
+      <span class="reward-progress">${progress} of ${STARS_PER_PRIZE} stars toward your next surprise${total ? ` · ${plural(total, 'star')} earned` : ''}</span>
+    </div>
+    <div class="reward-row">
+      <span>${nextPrize ? `Next book prize: <strong>${esc(nextPrize)}</strong>` : 'Choose a prize for finishing your next book.'}</span>
+      <button type="button" class="small" data-prize-edit>${nextPrize ? 'Edit prize' : 'Set a prize'}</button>
+    </div>
+    ${available.map(p => `
+      <div class="reward-row reward-earned">
+        <span><strong>${p.kind === 'personal' ? 'One-book prize earned' : 'Five-star surprise unlocked'}</strong>
+        ${p.label ? `<span class="reward-label">${esc(p.label)}</span>` : ''}</span>
+        ${p.label
+          ? `<button type="button" class="small" data-prize-claim="${esc(p.id)}">Mark as claimed</button>`
+          : `<button type="button" class="small primary" data-prize-open="${esc(p.id)}">Open surprise</button>`}
+      </div>`).join('')}
+    ${claimed.length ? `<details class="reward-history"><summary>Claimed prizes (${claimed.length})</summary>
+      <ul>${claimed.slice().reverse().map(p => `<li>${esc(p.label)}</li>`).join('')}</ul></details>` : ''}`;
+}
+
 function spine(b, i) {
   const [bg, fg] = b.palette || genreColours(b.genre);
   const h = hash(b.title + b.author);
@@ -197,10 +267,12 @@ function spine(b, i) {
   const src = b.spine || (b.palette && b.palette[2]) || '';
   const kind = b.spine ? ' img' : src ? ' art' : '';
   const img = src ? `;--img:url('${encodeURI(src).replace(/'/g, '%27')}')` : '';
-  return `<div class="slot"><button class="spine${lean}${lines > 1 ? ' wide' : ''}${small ? ' tight' : ''}${kind}${b.id === justAdded ? ' new' : ''}" data-id="${b.id}" title="${esc(b.title)}${b.author ? ' by ' + esc(b.author) : ''}"
+  const label = `${esc(b.title)}${b.author ? ' by ' + esc(b.author) : ''}${b.inProgress ? ' · In progress' : ''}`;
+  return `<div class="slot"><button class="spine${lean}${lines > 1 ? ' wide' : ''}${small ? ' tight' : ''}${kind}${b.id === justAdded ? ' new' : ''}" data-id="${esc(b.id)}" ${b.inProgress ? 'data-in-progress' : ''} title="${label}"
     style="--bg:${bg};--fg:${fg}${img};width:${width}px;height:calc((var(--row) - 14px) * ${height / 100})"
-    aria-label="${esc(b.title)}${b.author ? ' by ' + esc(b.author) : ''}">
-    <span class="t">${esc(b.title)}</span>${showAuthor ? `<span class="a">${esc(surname)}</span>` : ''}</button></div>`;
+    aria-label="${label}">
+    <span class="t">${esc(b.title)}</span>${showAuthor ? `<span class="a">${esc(surname)}</span>` : ''}</button>
+    ${b.inProgress ? '<span class="spine-marker" aria-hidden="true"></span>' : ''}</div>`;
 }
 
 // ---------- real covers and spine colours ----------
@@ -291,8 +363,10 @@ function renderShelves() {
     return;
   }
   let html = shelf(`Read in ${year}`, read.length ? plural(read.length, 'book') : '', read, `Nothing finished in ${year} yet. The first one goes here.`);
-  html += shelf('To be read', tbr.length ? plural(tbr.length, 'book') : '', tbr, 'Nothing waiting. Add a book and mark it to be read.',
-    tbr.length > 1 ? '<button class="small" data-act="pick">Pick my next read</button>' : '');
+  const active = tbr.filter(b => b.inProgress).length;
+  const note = tbr.length ? plural(tbr.length, 'book') + (active ? ` · <span class="marker-key" aria-hidden="true"></span>${active} in progress` : '') : '';
+  html += shelf('To be read', note, tbr, 'Nothing waiting. Add a book and mark it to be read.',
+    tbr.some(b => !b.inProgress) ? '<button class="small" data-act="pick">Pick my next read</button>' : '');
   $('#shelves').innerHTML = html;
   justAdded = null;
 }
@@ -321,11 +395,13 @@ function confetti(big) {
   document.body.appendChild(box);
   setTimeout(() => box.remove(), 3600);
 }
-function celebrate(b) {
+function celebrate(b, earnedStar) {
   const y = parseDate(b.finished).getFullYear(), n = readIn(y).length, goal = state.goals[y];
-  if (!goal) return toast(`"${b.title}" is on the shelf.`);
-  confetti(n === goal);
-  toast(n === goal ? `Goal met. ${n} books in ${y}.` : n > goal ? `${n} books in ${y}, ${n - goal} past the goal.` : `"${b.title}" is on the shelf. ${n} of ${goal} for ${y}.`);
+  const unlocked = earnedStar && state.rewards.earnedBookIds.length % STARS_PER_PRIZE === 0;
+  confetti(n === goal || unlocked);
+  const goalText = n === goal ? `Goal met. ${n} books in ${y}.` : `"${b.title}" is on the shelf.`;
+  const rewardText = unlocked ? ' Star earned. Your surprise is ready!' : earnedStar ? ' Star earned.' : '';
+  toast(goalText + rewardText, 'Edit book', () => openForm(b.id));
 }
 
 // ---------- detail ----------
@@ -333,7 +409,7 @@ function openDetail(id) {
   const b = state.books.find((x) => x.id === id);
   if (!b) return;
   const [bg, fg] = genreColours(b.genre);
-  const dates = b.status === 'tbr' ? 'To be read'
+  const dates = b.status === 'tbr' ? (b.inProgress ? 'In progress' + (b.started ? ` · Started ${fmtDate(b.started)}` : '') : 'To be read')
     : [fmtDate(b.started), fmtDate(b.finished)].filter(Boolean).join(' to ');
   const cover = b.cover
     ? `<img class="cover" src="${esc(b.cover)}" alt="Front cover of ${esc(b.title)}">`
@@ -348,9 +424,11 @@ function openDetail(id) {
       ${b.notes ? `<p class="notes">${esc(b.notes)}</p>` : ''}
     </div></div>
     ${b.quotes.length ? `<div class="quotes"><h3>Quotes that stood out</h3>${b.quotes.map((q) => `<blockquote>${esc(q)}</blockquote>`).join('')}</div>` : ''}
-    <div class="form-actions"><span class="spacer"></span>
-      <button data-edit="${b.id}">Edit</button>
-      ${b.status === 'tbr' ? `<button data-close>Close</button><button class="primary" data-finish="${b.id}">Mark as read</button>` : '<button class="primary" data-close>Close</button>'}</div>`;
+    <div class="form-actions detail-actions">
+      <button data-edit="${esc(b.id)}">Edit</button>
+      <button data-close>Close</button>
+      ${b.status === 'tbr' ? `<button data-reading="${esc(b.id)}">${b.inProgress ? 'Move back to unread' : 'Start reading'}</button>
+        <button class="primary" data-finish="${esc(b.id)}">Finish book</button>` : ''}</div>`;
   d.showModal();
 }
 
@@ -380,18 +458,22 @@ function openForm(id) {
   $('#form-title').textContent = b ? 'Edit book' : 'Add a book';
   $('#delete-btn').hidden = !b;
   if (b) for (const k of ['title', 'author', 'genre', 'status', 'started', 'finished', 'cover', 'spine', 'notes']) form.elements[k].value = b[k] ?? '';
+  if (b?.inProgress) form.elements.status.value = 'reading';
   if (b) { form.elements.quotes.value = b.quotes.join('\n\n'); form.elements.pages.value = b.pages || ''; }
   else form.elements.finished.value = iso(today());
   setStars(b ? b.rating : 0);
   syncFormFields();
   $('#form-dialog').showModal();
 }
-form.elements.status.addEventListener('change', syncFormFields);
+form.elements.status.addEventListener('change', () => {
+  if (form.elements.status.value === 'read' && !form.elements.finished.value) form.elements.finished.value = iso(today());
+  syncFormFields();
+});
 form.addEventListener('submit', () => {
   const f = form.elements, s = f.status.value;
   const data = {
     title: f.title.value.trim(), author: f.author.value.trim(), genre: f.genre.value.trim() || 'Other',
-    pages: Number(f.pages.value) || 0, status: s,
+    pages: Number(f.pages.value) || 0, status: s === 'read' ? 'read' : 'tbr', inProgress: s === 'reading',
     started: s === 'tbr' ? '' : f.started.value, finished: s === 'read' ? f.finished.value : '',
     rating: s === 'read' ? Number(f.rating.value) || 0 : 0, cover: f.cover.value.trim(), spine: f.spine.value.trim(), notes: f.notes.value.trim(),
     // one quote per line; surrounding quotation marks are dropped because the page adds its own
@@ -404,8 +486,10 @@ form.addEventListener('submit', () => {
   if (!existing) state.books.push(book);
   if (s === 'read' && data.finished) { const y = parseDate(data.finished).getFullYear(); if (YEARS.includes(y)) year = y; }
   if (!existing || (s === 'read' && !wasRead)) justAdded = book.id;
-  save();
-  if (s === 'read' && !wasRead) celebrate(book);
+  const finished = s === 'read' && !wasRead;
+  const earnedStar = finished && awardBook(book);
+  if (!save()) return;
+  if (finished) celebrate(book, earnedStar);
   else toast(existing ? 'Changes saved.' : `"${book.title}" added to the to-be-read shelf.`);
 });
 // A spine photo is shrunk and stored with the book, so it needs no hosting.
@@ -574,13 +658,25 @@ $('#shelves').addEventListener('click', (e) => { const s = e.target.closest('.sp
 $('#book-dialog').addEventListener('click', (e) => {
   const d = $('#book-dialog');
   if (e.target === d || e.target.closest('[data-close]')) return d.close();
+  const reading = e.target.closest('[data-reading]');
+  if (reading) {
+    const b = state.books.find(x => String(x.id) === reading.dataset.reading);
+    if (!b || b.status !== 'tbr') return;
+    b.inProgress = !b.inProgress;
+    b.started = b.inProgress ? (b.started || iso(today())) : '';
+    d.close();
+    if (save()) toast(b.inProgress ? `"${b.title}" marked in progress.` : `"${b.title}" marked to be read.`);
+    return;
+  }
   const fin = e.target.closest('[data-finish]');
   if (fin) {
-    const b = state.books.find((x) => x.id === fin.dataset.finish);
-    Object.assign(b, { status: 'read', finished: iso(today()) });
+    const b = state.books.find(x => String(x.id) === fin.dataset.finish);
+    if (!b || b.status === 'read') return;
+    Object.assign(b, { status: 'read', inProgress: false, finished: iso(today()) });
     year = Math.min(Math.max(today().getFullYear(), YEARS[0]), YEARS[YEARS.length - 1]);
-    justAdded = b.id; d.close(); save(); celebrate(b);
-    toast(`"${b.title}" finished. Add a rating or a quote?`, 'Add', () => openForm(b.id));
+    const earnedStar = awardBook(b);
+    justAdded = b.id; d.close();
+    if (save()) celebrate(b, earnedStar);
     return;
   }
   const ed = e.target.closest('[data-edit]');
@@ -607,12 +703,106 @@ $('#shelves').addEventListener('click', (e) => {
   if (act === 'add') openForm();
   if (act === 'sample') $('#sample-btn').click();
   if (act === 'pick') {
-    const tbr = [...document.querySelectorAll('.shelf')].pop().querySelectorAll('.spine');
+    const tbr = [...document.querySelectorAll('.shelf')].pop().querySelectorAll('.spine:not([data-in-progress])');
+    if (!tbr.length) return;
     const el = tbr[Math.floor(Math.random() * tbr.length)];
-    el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    el.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
     el.classList.remove('picked'); void el.offsetWidth; el.classList.add('picked');
     toast(`Next up: ${el.querySelector('.t').textContent}.`, 'Open', () => openDetail(el.dataset.id));
   }
+});
+
+const prizeDialog = $('#prize-dialog'), prizeInput = $('#prize-input');
+const surpriseDialog = $('#surprise-dialog'), seal = $('#surprise-seal');
+let openPrizeId = null;
+let scratchPointer = null;
+const scratchedCells = new Set();
+
+function setNextPrize(label) {
+  state.rewards.nextPrize = label;
+  prizeDialog.close();
+  save();
+  $('[data-prize-edit]')?.focus();
+}
+
+$('#reading-rewards').addEventListener('click', e => {
+  if (e.target.closest('[data-prize-edit]')) {
+    prizeInput.value = state.rewards.nextPrize;
+    $('#prize-remove').hidden = !state.rewards.nextPrize;
+    prizeDialog.showModal();
+    return;
+  }
+  const open = e.target.closest('[data-prize-open]');
+  if (open) {
+    openPrizeId = open.dataset.prizeOpen;
+    const ctx = seal.getContext('2d');
+    seal.hidden = !ctx;
+    $('#surprise-text').textContent = ctx ? 'Scratch the seal to reveal your prize.' : 'Your prize is ready to reveal.';
+    scratchedCells.clear();
+    scratchPointer = null;
+    if (ctx) {
+      ctx.globalCompositeOperation = 'source-over';
+      ctx.fillStyle = '#9b6e2d';
+      ctx.fillRect(0, 0, seal.width, seal.height);
+      ctx.fillStyle = '#fff6dc';
+      ctx.font = '56px Georgia';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('★', seal.width / 2, seal.height / 2);
+    }
+    surpriseDialog.showModal();
+    return;
+  }
+  const claim = e.target.closest('[data-prize-claim]');
+  if (!claim) return;
+  const prize = state.rewards.prizes.find(p => p.id === claim.dataset.prizeClaim);
+  if (prize?.label && !prize.claimed) {
+    prize.claimed = true;
+    if (save()) toast('Prize claimed.');
+    $('[data-prize-edit]')?.focus();
+  }
+});
+
+$('#prize-form').addEventListener('submit', e => {
+  e.preventDefault();
+  setNextPrize(prizeInput.value.trim());
+});
+$('#prize-remove').addEventListener('click', () => setNextPrize(''));
+$('#prize-cancel').addEventListener('click', () => prizeDialog.close());
+$('#surprise-close').addEventListener('click', () => surpriseDialog.close());
+$('#surprise-reveal').addEventListener('click', revealSurprise);
+
+function revealSurprise() {
+  const prize = state.rewards.prizes.find(p => p.id === openPrizeId);
+  if (!prize || prize.kind !== 'surprise' || prize.label) return;
+  const revealed = state.rewards.prizes.filter(p => p.kind === 'surprise' && p.label);
+  const unused = SURPRISES.filter(label => !revealed.some(p => p.label === label));
+  const choices = unused.length ? unused : SURPRISES.filter(label => label !== revealed.at(-1)?.label);
+  prize.label = choices[Math.floor(Math.random() * choices.length)];
+  surpriseDialog.close();
+  if (save()) toast('Your surprise is revealed.');
+  [...document.querySelectorAll('[data-prize-claim]')].find(b => b.dataset.prizeClaim === prize.id)?.focus();
+}
+
+seal.addEventListener('pointerdown', e => {
+  if (!e.isPrimary || e.button !== 0) return;
+  scratchPointer = e.pointerId;
+  seal.setPointerCapture(e.pointerId);
+});
+seal.addEventListener('lostpointercapture', () => { scratchPointer = null; });
+seal.addEventListener('pointermove', e => {
+  if (e.pointerId !== scratchPointer || !surpriseDialog.open) return;
+  const rect = seal.getBoundingClientRect();
+  const x = (e.clientX - rect.left) * seal.width / rect.width;
+  const y = (e.clientY - rect.top) * seal.height / rect.height;
+  if (x < 0 || y < 0 || x >= seal.width || y >= seal.height) return;
+  const ctx = seal.getContext('2d');
+  ctx.globalCompositeOperation = 'destination-out';
+  ctx.beginPath();
+  ctx.arc(x, y, 24, 0, 2 * Math.PI);
+  ctx.fill();
+  scratchedCells.add(`${Math.floor(x / 30)},${Math.floor(y / 30)}`);
+  if (scratchedCells.size >= 20) revealSurprise();
 });
 
 const menu = $('#menu'), menuBtn = $('#menu-btn');
@@ -638,7 +828,7 @@ $('#import-file').addEventListener('change', async (e) => {
 });
 $('#sample-btn').addEventListener('click', () => {
   if (state.books.length && !confirm('Add the sample books to the existing library?')) return;
-  state.books.push(...SAMPLE.map((b) => ({ ...b, id: uid() })));
+  state.books.push(...SAMPLE.map((b) => ({ ...b, id: uid(), sample: true })));
   year = 2026; save();
 });
 

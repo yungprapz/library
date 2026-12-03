@@ -23,9 +23,14 @@ Changes are saved in the browser. To keep them permanently and see them on other
 ## Small touches
 
 - Finishing a book drops its spine onto the shelf with a short burst of confetti, and a larger one when the goal is met.
-- "Mark as read" on a to-be-read book moves it to the shelf in one step.
-- "Pick my next read" chooses a book from the to-be-read shelf at random.
+- "Pick my next read" chooses an unstarted book from the to-be-read shelf at random.
 - Removing a book can be undone from the message that follows.
+
+Choose **Start reading** from a book's details to mark it in progress on the same to-be-read shelf. The random picker skips marked books. **Finish book** moves it to the Read shelf.
+
+## Reading rewards
+
+Set your own prize for finishing your next book. Each newly logged finish earns one star per book, and every five stars unlock a surprise from a pool of free reading treats. Scratch the seal or choose **Reveal prize**. You can mark prizes as claimed later. Stars carry across years, and sample books loaded from the menu do not award prizes. Reward progress and book markers are saved in the browser and included in books.json exports.
 
 ## Spines
 

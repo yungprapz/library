@@ -25,6 +25,7 @@
 
 <main>
   <section class="goal" id="goal" aria-label="Reading goal"></section>
+  <section class="reading-rewards" id="reading-rewards" aria-labelledby="rewards-title"></section>
   <section id="shelves"></section>
 </main>
 
@@ -50,6 +51,7 @@
       <select name="status">
         <option value="read">Read</option>
         <option value="tbr">To be read</option>
+        <option value="reading">In progress</option>
       </select>
     </label>
     <div class="grid2">
@@ -93,6 +95,30 @@
     </div>
     <div class="form-actions"><span class="spacer"></span><button type="button" data-cancel>Cancel</button><button type="submit" class="primary">Save goal</button></div>
   </form>
+</dialog>
+
+<dialog id="prize-dialog" class="sheet narrow" aria-labelledby="prize-title">
+  <form id="prize-form" method="dialog">
+    <h2 id="prize-title">A prize for your next book</h2>
+    <label for="prize-input">Your prize</label>
+    <input id="prize-input" maxlength="100" placeholder="A pastry from my favourite bakery">
+    <div class="form-actions">
+      <button type="button" id="prize-remove" hidden>Remove</button>
+      <span class="spacer"></span>
+      <button type="button" id="prize-cancel">Cancel</button>
+      <button type="submit" class="primary">Save prize</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="surprise-dialog" class="sheet narrow" aria-labelledby="surprise-title">
+  <h2 id="surprise-title">Your five-star surprise</h2>
+  <p id="surprise-text">Scratch the seal to reveal your prize.</p>
+  <canvas id="surprise-seal" aria-hidden="true" width="600" height="160"></canvas>
+  <div class="form-actions">
+    <button type="button" id="surprise-close">Close</button>
+    <button type="button" id="surprise-reveal" class="primary">Reveal prize</button>
+  </div>
 </dialog>
 
 <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
