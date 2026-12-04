@@ -1,6 +1,6 @@
 {
   "owner": "prapthi",
-  "updatedAt": 1796229256107,
+  "updatedAt": 1796343766856,
   "goals": {
     "2026": 24,
     "2027": 24
@@ -54,15 +54,15 @@
     {
       "id": "daddy-issues",
       "title": "Daddy Issues",
-      "author": "Kate Goldbeck",
-      "genre": "Romance",
-      "pages": 344,
+      "author": "Sofia Franklyn",
+      "genre": "Memoir and biography",
+      "pages": 0,
       "status": "read",
       "started": "",
       "finished": "2026-11-15",
       "rating": 0,
       "notes": "Audiobook on Spotify. Finished in November 2026.",
-      "cover": "",
+      "cover": "https://covers.openlibrary.org/b/id/15277275-M.jpg",
       "spine": "",
       "quotes": []
     },
