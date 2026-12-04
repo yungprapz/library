@@ -31,7 +31,7 @@ Changes are saved in the browser. To keep them permanently and see them on other
 
 No public source publishes images of real book spines. Open Library, Google Books and the Internet Archive all hold front covers only. The site therefore works in two steps.
 
-When a book is added, its real front cover is found on Open Library and the spine is cut from the left edge of that artwork, which is where a jacket wraps round to the spine. The title is lettered on top in a colour taken from the cover. If no cover can be found, the spine falls back to a genre colour.
+When a book is added, its real front cover is found on Open Library and shown on the spine, cropped to the spine's width. The title sits on a small label in a colour taken from the cover, and hovering a spine pulls the full cover out. If no cover can be found, the spine falls back to a genre colour.
 
 For the exact spine, photograph the book's spine and use "Upload" beside "Spine photo" on the book form. The photo is shrunk and saved with the book, and it replaces the drawn spine. A link to an image also works.
 

@@ -193,14 +193,15 @@ function spine(b, i) {
   const room = (190 * height / 100 - 46) / 7.5; // characters per line at the normal size
   const small = b.title.length > room * lines;
   const showAuthor = b.title.length / lines + surname.length * 0.8 + 2 <= room;
-  // A real spine photo wins. Otherwise the spine is cut from the left edge of the real cover artwork.
-  const src = b.spine || (b.palette && b.palette[2]) || '';
+  // A real spine photo wins. Otherwise the spine shows the book's actual front cover, cropped to the spine's width.
+  const src = b.spine || b.cover || '';
+  const face = b.cover ? `<span class="face" style="background-image:url('${encodeURI(b.cover).replace(/'/g, '%27')}')"></span>` : '';
   const kind = b.spine ? ' img' : src ? ' art' : '';
   const img = src ? `;--img:url('${encodeURI(src).replace(/'/g, '%27')}')` : '';
   return `<div class="slot"><button class="spine${lean}${lines > 1 ? ' wide' : ''}${small ? ' tight' : ''}${kind}${b.id === justAdded ? ' new' : ''}" data-id="${b.id}" title="${esc(b.title)}${b.author ? ' by ' + esc(b.author) : ''}"
     style="--bg:${bg};--fg:${fg}${img};width:${width}px;height:calc((var(--row) - 14px) * ${height / 100})"
     aria-label="${esc(b.title)}${b.author ? ' by ' + esc(b.author) : ''}">
-    <span class="t">${esc(b.title)}</span>${showAuthor ? `<span class="a">${esc(surname)}</span>` : ''}</button></div>`;
+    <span class="t">${esc(b.title)}</span>${showAuthor ? `<span class="a">${esc(surname)}</span>` : ''}</button>${face}</div>`;
 }
 
 // ---------- real covers and spine colours ----------
