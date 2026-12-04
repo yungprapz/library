@@ -12,6 +12,10 @@ python3 -m http.server 8000
 
 Then open `http://localhost:8000`. To put it online, turn on GitHub Pages for this repository (Settings, Pages, deploy from the main branch root).
 
+## On a phone
+
+Open the site in Safari on an iPhone, tap Share, then "Add to Home Screen". It opens full screen like an app and works without a connection once it has been opened online.
+
 ## Adding books
 
 Use "Add a book" on the page. "Look up" fills in the author, page count and cover from Open Library. Click the goal number to change the goal for the selected year. Each book can hold quotes that stood out, one per line. They show when the book is opened, and one appears in the year in review.

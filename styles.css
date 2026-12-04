@@ -262,3 +262,16 @@ dialog.sheet.narrow { width: min(22rem, calc(100vw - 2rem)); }
   .star-input button, .stepper button { min-width: 44px; }
 }
 @media (prefers-reduced-motion: reduce) { .spine.new, .spine.picked, .toast { animation: none; } }
+
+/* ----- phone and home-screen app ----- */
+html { -webkit-text-size-adjust: 100%; }
+body { padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); -webkit-tap-highlight-color: transparent; }
+.toast { bottom: calc(1.5rem + env(safe-area-inset-bottom)); }
+.wrapped .bars { top: calc(14px + env(safe-area-inset-top)); }
+.wrapped .close { top: calc(28px + env(safe-area-inset-top)); }
+.tap-hint { bottom: calc(12px + env(safe-area-inset-bottom)); }
+@media (max-width: 560px) {
+  form input, form select, form textarea { font-size: 16px; } /* stops iOS zooming in on focus */
+  dialog.sheet { margin-bottom: 0; width: 100vw; max-width: 100vw; border-radius: 20px 20px 0 0; border-bottom: 0; max-height: 92dvh; padding-bottom: calc(1.5rem + env(safe-area-inset-bottom)); }
+  .form-actions { position: sticky; bottom: calc(-1.5rem - env(safe-area-inset-bottom)); background: var(--paper); padding: .8rem 0 calc(1rem + env(safe-area-inset-bottom)); margin-bottom: calc(-1.5rem - env(safe-area-inset-bottom)); }
+}
